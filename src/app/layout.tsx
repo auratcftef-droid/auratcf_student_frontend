@@ -7,7 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext"
 import ErrorBoundary from "@/components/error-boundary"
 import ChunkErrorHandler from "@/components/chunk-error-handler"
 import { Toaster } from "sonner"
-import GlobalCallNotification from "@/components/GlobalCallNotification"
+import GlobalCallNotification from "@/styles/GlobalCallNotification"
 
 // Force dynamic rendering for all routes
 export const dynamic = 'force-dynamic'

@@ -14,7 +14,7 @@ import Link from "next/link"
 import { MessageSquare, Sparkles, ChevronRight } from "lucide-react"
 import { SocialFeedWidget } from "@/components/social-feed-widget"
 import { AchievementPopup } from "@/components/AchievementPopup"
-import { useDashboardSocket } from "../../hooks/useDashboardSocket"
+import { useDashboardSocket } from "@/hooks/useDashboardSocket"
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/zuyd-animation"
 
 // Dynamic imports for better performance
