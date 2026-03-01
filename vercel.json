@@ -1,5 +1,0 @@
-{
-    "buildCommand": "cd .. && npm install && cd student-app && npm run build",
-    "installCommand": "echo 'Skipping install in student-app, handled by buildCommand at root'",
-    "outputDirectory": ".next"
-}
