@@ -1,5 +1,5 @@
 {
-    "installCommand": "git clone https://${GITHUB_TOKEN}@github.com/auratcftef-droid/aura-platform.git temp_root && cp -r temp_root/packages . && rm -rf temp_root && npm install ./packages/core ./packages/ui ./packages/types --no-save && npm install",
+    "installCommand": "if [ -z \"$GITHUB_TOKEN\" ]; then echo 'ERROR: GITHUB_TOKEN environment variable is missing in Vercel!'; exit 1; fi && git clone https://${GITHUB_TOKEN}@github.com/auratcftef-droid/aura-platform.git temp_root && cp -r temp_root/packages . && rm -rf temp_root && npm install ./packages/core ./packages/ui ./packages/types --no-save && npm install",
     "buildCommand": "npm run build",
     "outputDirectory": ".next"
 }
