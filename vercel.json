@@ -1,0 +1,5 @@
+{
+    "installCommand": "git clone https://github.com/auratcftef-droid/aura-platform.git temp_root && cp -r temp_root/packages . && rm -rf temp_root && npm install ./packages/core ./packages/ui ./packages/types --no-save && npm install",
+    "buildCommand": "npm run build",
+    "outputDirectory": ".next"
+}
