@@ -8,8 +8,11 @@
     "start": "next start -p 3000",
     "lint": "eslint ."
   },
-  "dependencies": { "@aura/ui": "*", "@aura/core": "*", "@aura/types": "*",
+  "dependencies": {
     "@ant-design/icons": "^6.1.0",
+    "@aura/core": "*",
+    "@aura/types": "*",
+    "@aura/ui": "*",
     "@chakra-ui/react": "^3.28.1",
     "@deepgram/sdk": "^4.11.2",
     "@emotion/react": "^11.14.0",
@@ -68,6 +71,7 @@
     "lucide-react": "^0.454.0",
     "next": "16.0.0",
     "next-themes": "^0.4.6",
+    "pusher": "^5.3.2",
     "pusher-js": "^8.4.0",
     "react": "19.2.0",
     "react-chartjs-2": "^5.3.0",
@@ -86,10 +90,10 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/canvas-confetti": "^1.9.0",
     "autoprefixer": "^10.4.21",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.18",
