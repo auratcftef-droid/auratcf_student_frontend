@@ -8,13 +8,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { 
-  FileText, 
-  Edit, 
-  Eye, 
-  MoreHorizontal, 
-  Calendar, 
-  Clock, 
+import {
+  FileText,
+  Edit,
+  Eye,
+  MoreHorizontal,
+  Calendar,
+  Clock,
   Settings,
   Check,
   X,
@@ -104,16 +104,16 @@ export default function UnifiedTestCard({ test, onUpdate, onDelete }: UnifiedTes
   }
 
   const toggleLevel = (level: string) => {
-    setSelectedLevels(prev => 
-      prev.includes(level) 
+    setSelectedLevels(prev =>
+      prev.includes(level)
         ? prev.filter(l => l !== level)
         : [...prev, level]
     )
   }
 
   const toggleSubscription = (subscription: string) => {
-    setSelectedSubscriptions(prev => 
-      prev.includes(subscription) 
+    setSelectedSubscriptions(prev =>
+      prev.includes(subscription)
         ? prev.filter(s => s !== subscription)
         : [...prev, subscription]
     )
@@ -144,15 +144,15 @@ export default function UnifiedTestCard({ test, onUpdate, onDelete }: UnifiedTes
     setSaving(true)
     try {
       console.log('💾 Saving test:', test.id, { levels: selectedLevels, subscriptions: selectedSubscriptions })
-      
+
       // Update test with new levels and subscriptions (similar to courses)
       const response = await apiClient.put(`/tests/${test.id}/levels-subscriptions`, {
         levels: selectedLevels,
         subscriptions: selectedSubscriptions
       })
-      
+
       console.log('✅ Save response:', response)
-      
+
       if (response.success) {
         toast.success(t("Test mis à jour avec succès", "Test updated successfully"))
         setIsEditing(false)
@@ -176,39 +176,53 @@ export default function UnifiedTestCard({ test, onUpdate, onDelete }: UnifiedTes
   }
 
   return (
-    <Card className="bg-card border-gray-200 dark:border-gray-700 hover:border-muted transition-colors">
+    <Card className="zuyd-card overflow-hidden group">
+      <div
+        className="h-1 w-full"
+        style={{
+          backgroundColor: test.category === 'TCF' ? 'var(--zuyd-blue)' :
+            test.category === 'TEF' ? 'var(--zuyd-pink)' :
+              'var(--zuyd-mint)'
+        }}
+      />
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between">
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-4">
             {/* Test Image or Icon */}
             {test.image ? (
-              <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
-                <img 
-                  src={test.image} 
+              <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 shadow-sm transition-transform group-hover:scale-105">
+                <img
+                  src={test.image}
                   alt={test.title}
                   className="w-full h-full object-cover"
                 />
               </div>
             ) : (
-              <div className="w-12 h-12 bg-green-500/10 rounded-lg flex items-center justify-center">
-                <FileText className="w-6 h-6 text-green-400" />
+              <div
+                className="w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110"
+                style={{
+                  backgroundColor: test.category === 'TCF' ? 'rgba(0, 120, 200, 0.1)' : 'rgba(126, 204, 185, 0.1)',
+                  color: test.category === 'TCF' ? 'var(--zuyd-blue)' : 'var(--zuyd-mint)'
+                }}
+              >
+                <FileText className="w-6 h-6" />
               </div>
             )}
             <div className="flex-1">
-              <CardTitle className="text-lg font-semibold text-foreground line-clamp-1">
+              <CardTitle className="text-lg font-bold text-foreground line-clamp-1 group-hover:text-zuyd-blue transition-colors">
                 {test.title}
               </CardTitle>
-              <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+              <p className="text-sm text-muted-foreground line-clamp-2 mt-1 font-medium">
                 {test.description}
               </p>
             </div>
           </div>
-          
+
           <div className="flex items-center space-x-2">
             <Badge className={getStatusColor(test.isPublished)}>
               {test.isPublished ? t("Publié", "Published") : t("Brouillon", "Draft")}
             </Badge>
-            
+
             {onDelete && (
               <Button
                 variant="ghost"
@@ -220,7 +234,7 @@ export default function UnifiedTestCard({ test, onUpdate, onDelete }: UnifiedTes
                 <Trash2 className="w-4 h-4" />
               </Button>
             )}
-            
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm">

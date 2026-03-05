@@ -9,14 +9,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { 
-  BookOpen, 
-  Edit, 
-  Eye, 
-  MoreHorizontal, 
-  Calendar, 
-  Clock, 
-  Users, 
+import {
+  BookOpen,
+  Edit,
+  Eye,
+  MoreHorizontal,
+  Calendar,
+  Clock,
+  Users,
   Star,
   Settings,
   Check,
@@ -109,16 +109,16 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
   }
 
   const toggleLevel = (level: string) => {
-    setSelectedLevels(prev => 
-      prev.includes(level) 
+    setSelectedLevels(prev =>
+      prev.includes(level)
         ? prev.filter(l => l !== level)
         : [...prev, level]
     )
   }
 
   const toggleSubscription = (subscription: string) => {
-    setSelectedSubscriptions(prev => 
-      prev.includes(subscription) 
+    setSelectedSubscriptions(prev =>
+      prev.includes(subscription)
         ? prev.filter(s => s !== subscription)
         : [...prev, subscription]
     )
@@ -149,18 +149,18 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
     setSaving(true)
     try {
       console.log('💾 Saving course:', course.id, { levels: selectedLevels, subscriptions: selectedSubscriptions })
-      
+
       // Update course with new levels and subscriptions
       const response = await apiClient.put(`/content-management/${course.id}/levels-subscriptions`, {
         levels: selectedLevels,
         subscriptions: selectedSubscriptions
       })
-      
+
       console.log('✅ Save response:', response)
-      
+
       if (response.success) {
         toast.success(t("Cours mis à jour avec succès", "Course updated successfully"))
-      setIsEditing(false)
+        setIsEditing(false)
         onUpdate() // Refresh the content list
       } else {
         throw new Error(response.error?.message || 'Failed to update course')
@@ -181,28 +181,42 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
   }
 
   return (
-    <Card className="bg-card border-gray-200 dark:border-gray-700 hover:border-muted transition-colors">
+    <Card className="zuyd-card overflow-hidden group">
+      <div
+        className="h-1 w-full"
+        style={{
+          backgroundColor: course.category === 'TCF' ? 'var(--zuyd-blue)' :
+            course.category === 'TEF' ? 'var(--zuyd-pink)' :
+              'var(--zuyd-mint)'
+        }}
+      />
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-12 h-12 bg-blue-500/10 rounded-lg flex items-center justify-center">
-              <BookOpen className="w-6 h-6 text-blue-400" />
+          <div className="flex items-center space-x-4">
+            <div
+              className="w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110"
+              style={{
+                backgroundColor: course.category === 'TCF' ? 'rgba(0, 120, 200, 0.1)' : 'rgba(126, 204, 185, 0.1)',
+                color: course.category === 'TCF' ? 'var(--zuyd-blue)' : 'var(--zuyd-mint)'
+              }}
+            >
+              <BookOpen className="w-6 h-6" />
             </div>
             <div className="flex-1">
-              <CardTitle className="text-lg font-semibold text-foreground line-clamp-1">
+              <CardTitle className="text-lg font-bold text-foreground line-clamp-1 group-hover:text-zuyd-blue transition-colors">
                 {course.title}
               </CardTitle>
-              <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+              <p className="text-sm text-muted-foreground line-clamp-2 mt-1 font-medium">
                 {course.description}
               </p>
             </div>
           </div>
-          
+
           <div className="flex items-center space-x-2">
             <Badge className={getStatusColor(course.isPublished)}>
               {course.isPublished ? t("Publié", "Published") : t("Brouillon", "Draft")}
             </Badge>
-            
+
             {onDelete && (
               <Button
                 variant="ghost"
@@ -214,7 +228,7 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
                 <Trash2 className="w-4 h-4" />
               </Button>
             )}
-            
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm">
@@ -253,9 +267,9 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
           </div>
           {course.contentType === 'VIDEO' && (
             <>
-            <div className="flex items-center space-x-2">
-              <Clock className="w-4 h-4 text-muted-foreground" />
-              <span className="text-muted-foreground">
+              <div className="flex items-center space-x-2">
+                <Clock className="w-4 h-4 text-muted-foreground" />
+                <span className="text-muted-foreground">
                   {course.duration} {t("min", "min")} {t("durée", "duration")}
                 </span>
               </div>
@@ -264,8 +278,8 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
                   <Video className="w-4 h-4 text-muted-foreground" />
                   <span className="text-muted-foreground">
                     {course.totalVideoCount} {t("vidéo(s)", "video(s)")}
-              </span>
-            </div>
+                  </span>
+                </div>
               )}
             </>
           )}

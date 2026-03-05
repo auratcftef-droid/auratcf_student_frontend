@@ -93,6 +93,14 @@
     radial-gradient(at 100% 0%, oklch(0.6 0.15 220 / 0.12) 0px, transparent 50%),
     radial-gradient(at 100% 100%, oklch(0.65 0.12 280 / 0.1) 0px, transparent 50%),
     radial-gradient(at 0% 100%, oklch(0.7 0.14 40 / 0.08) 0px, transparent 50%);
+
+  /* ═══════ ZUYD COLORS (HEX) ═══════ */
+  --zuyd-blue: #0078C8;
+  --zuyd-pink: #FFB8D0;
+  --zuyd-mint: #7ECCB9;
+  --zuyd-orange: #F39200;
+  --zuyd-teal: #008C8C;
+  --zuyd-purple: #7B68EE;
 }
 
 /* Dark mode - Enhanced with better contrast and colors */
@@ -145,6 +153,13 @@
     radial-gradient(at 100% 0%, oklch(0.7 0.18 220 / 0.2) 0px, transparent 50%),
     radial-gradient(at 100% 100%, oklch(0.75 0.15 280 / 0.18) 0px, transparent 50%),
     radial-gradient(at 0% 100%, oklch(0.8 0.17 40 / 0.15) 0px, transparent 50%);
+
+  --zuyd-blue: #0078C8;
+  --zuyd-pink: #FFB8D0;
+  --zuyd-mint: #7ECCB9;
+  --zuyd-orange: #F39200;
+  --zuyd-teal: #008C8C;
+  --zuyd-purple: #7B68EE;
 }
 
 /* Base styles - Remove default outlines and improve design */
