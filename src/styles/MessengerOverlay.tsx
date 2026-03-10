@@ -395,7 +395,7 @@ export default function MessengerOverlay({
       formData.append('type', 'audio')
 
       console.log('📤 Sending voice message to:', selectedContact.email)
-      const response = await fetch('http://localhost:3001/api/messages/upload', {
+      const response = await fetch('http://localhost:3003/api/messages/upload', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -520,7 +520,7 @@ export default function MessengerOverlay({
   // Handle delete message
   const handleDeleteMessage = useCallback(async (messageId: string, deleteForEveryone = false) => {
     try {
-      const response = await fetch(`http://localhost:3001/api/messages/${messageId}`, {
+      const response = await fetch(`http://localhost:3003/api/messages/${messageId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -584,7 +584,7 @@ export default function MessengerOverlay({
         if (!token) return
         
         console.log('🟢 Sending presence update: User is online')
-        await fetch('http://localhost:3001/api/messages/presence', {
+        await fetch('http://localhost:3003/api/messages/presence', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -615,7 +615,7 @@ export default function MessengerOverlay({
             JSON.stringify({ userId: user.id, isOnline: false })
           ], { type: 'application/json' })
           navigator.sendBeacon(
-            'http://localhost:3001/api/messages/presence-offline',
+            'http://localhost:3003/api/messages/presence-offline',
             payload
           )
         } catch {}

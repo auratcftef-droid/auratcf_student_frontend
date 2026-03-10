@@ -221,10 +221,10 @@ export default function LoginPage() {
   // Show loading while auth is being checked
   if (!clientMounted || authLoading) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-slate-950">
+      <main className="min-h-screen flex items-center justify-center bg-white dark:bg-slate-950">
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500 mx-auto" />
-          <p className="mt-3 text-slate-400 text-sm">Chargement...</p>
+          <p className="mt-3 text-slate-500 dark:text-slate-400 text-sm">{t("Chargement...", "Loading...")}</p>
         </div>
       </main>
     )

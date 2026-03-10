@@ -60,6 +60,7 @@ export default function ProfilePage() {
   const [subscriptionHistory, setSubscriptionHistory] = useState<any[]>([])
   const [currentSubscription, setCurrentSubscription] = useState<any>(null)
   const [availablePlans, setAvailablePlans] = useState<any[]>([])
+  const [usageSummary, setUsageSummary] = useState<any>(null)
   const [isSubscriptionDialogOpen, setIsSubscriptionDialogOpen] = useState(false)
   const [isProcessingSubscription, setIsProcessingSubscription] = useState(false)
   const [formData, setFormData] = useState({
@@ -76,12 +77,13 @@ export default function ProfilePage() {
     if (!isAuthenticated || !user) return
     setLoading(true)
     try {
-      const [profileRes, levelHistoryRes, historyRes, activeSubRes, plansRes] = await Promise.allSettled([
+      const [profileRes, levelHistoryRes, historyRes, activeSubRes, plansRes, usageRes] = await Promise.allSettled([
         apiClient.get('/users/profile'),
         apiClient.get('/simulations/level-history'),
         apiClient.get('/subscriptions/history'),
         apiClient.get('/subscriptions/active'),
-        apiClient.get('/subscriptions/plans')
+        apiClient.get('/subscriptions/plans'),
+        apiClient.get('/subscriptions/usage')
       ])
 
       if (profileRes.status === 'fulfilled') {
@@ -155,6 +157,18 @@ export default function ProfilePage() {
       } else {
         console.error('Error fetching available plans:', plansRes.reason)
         setAvailablePlans([])
+      }
+
+      if (usageRes.status === 'fulfilled') {
+        const response = usageRes.value as any
+        if (response.success && response.data) {
+          setUsageSummary(response.data)
+        } else {
+          setUsageSummary(null)
+        }
+      } else {
+        console.error('Error fetching usage summary:', usageRes.reason)
+        setUsageSummary(null)
       }
     } finally {
       setLoading(false)
@@ -513,6 +527,50 @@ export default function ProfilePage() {
             )}
           </section>
         </FadeIn>
+
+        {usageSummary && (
+          <FadeIn delay={0.12}>
+            <section className="border border-gray-200 dark:border-gray-700 bg-card p-6 mb-6">
+              <div className="flex items-center gap-2 mb-4">
+                <BarChart3 className="w-5 h-5 text-muted-foreground" />
+                <h2 className="text-lg font-semibold font-[var(--font-poppins)] text-foreground">
+                  {t("Utilisation mensuelle", "Monthly Usage")}
+                </h2>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                {t("Votre quota se réinitialise le", "Your quota resets on")} {new Date(usageSummary.resetDate).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-US")}.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Object.entries<any>(usageSummary.usage).map(([key, data]) => {
+                  const label = key === 'voice' ? t("Simulations Vocales", "Voice") :
+                    key === 'immigration' ? t("Simulations Immigration", "Immigration") :
+                      key === 'tcfTef' ? t("Simulations TCF/TEF", "TCF/TEF") :
+                        key === 'tests' ? t("Tests Blancs", "Mock Exams") :
+                          key === 'liveSessions' ? t("Sessions Live", "Live Sessions") : key;
+
+                  return (
+                    <div key={key} className="p-4 border border-gray-200 dark:border-gray-700 bg-muted/30">
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="font-medium text-foreground">{label}</span>
+                        <span className="text-sm text-muted-foreground">{data.used} / {data.limit || '∞'}</span>
+                      </div>
+                      <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+                        <div
+                          className={`h-2.5 rounded-full ${data.percentage >= 90 ? 'bg-red-500' : data.percentage >= 75 ? 'bg-yellow-500' : 'bg-[#007BFF]'}`}
+                          style={{ width: `${Math.min(data.percentage, 100)}%` }}
+                        ></div>
+                      </div>
+                      <div className="text-xs text-muted-foreground text-right mt-1">
+                        {data.remaining} {t("restants", "remaining")}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          </FadeIn>
+        )}
 
         <FadeIn delay={0.15}>
           <section className=" border border-gray-200 dark:border-gray-700 bg-card p-6 mb-6">

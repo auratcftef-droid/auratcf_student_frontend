@@ -518,7 +518,7 @@ export default function AIChatPage() {
                             return profileImage
                           }
                           // Otherwise, construct the full URL
-                          const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'
+                          const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
                           return `${backendUrl}${profileImage.startsWith('/') ? '' : '/'}${profileImage}`
                         }
                         // Fallback to comprehensive profile picture
@@ -747,7 +747,7 @@ export default function AIChatPage() {
                             if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) {
                               return profileImage
                             }
-                            const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'
+                            const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
                             return `${backendUrl}${profileImage.startsWith('/') ? '' : '/'}${profileImage}`
                           }
                           return getComprehensiveProfilePictureUrl(user.email || '', '')

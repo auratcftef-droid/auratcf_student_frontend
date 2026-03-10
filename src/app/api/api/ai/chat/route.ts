@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Call backend AI service
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/ai/chat`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003'}/api/ai/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

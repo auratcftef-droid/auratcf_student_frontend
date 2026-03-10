@@ -1,12 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getComprehensiveProfilePictureUrl } from '@/lib/utils/profilePicture';
 import { useSharedData } from '@/components/shared-data-provider';
 import { useLanguage } from '@/components/language-provider';
+import { ArrowLeft, Mic, Globe } from 'lucide-react';
 
 interface SimulationHeaderProps {
   currentPage?: 'dashboard' | 'booking' | 'results' | 'voice' | 'usage' | 'documents';
@@ -17,126 +18,196 @@ export function SimulationHeader({ currentPage = 'dashboard', type = 'voice' }: 
   const { userProfile } = useSharedData();
   const { lang } = useLanguage();
   const pathname = usePathname();
-  
-  const t_ = (fr: string, en: string) => lang === "fr" ? fr : en;
+  const router = useRouter();
+  const [scrolled, setScrolled] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [loadVisible, setLoadVisible] = useState(true);
 
-  // Get profile picture URL - prioritize uploaded profile image from DB
+  const t_ = (fr: string, en: string) => lang === 'fr' ? fr : en;
+
+  // — Loading progress bar (simulates page load, like Zuyd site) —
+  useEffect(() => {
+    setLoadProgress(0);
+    setLoadVisible(true);
+    const steps = [30, 60, 80, 95, 100];
+    const timers: NodeJS.Timeout[] = [];
+    const delays = [80, 200, 400, 700, 900];
+    steps.forEach((target, i) => {
+      timers.push(setTimeout(() => setLoadProgress(target), delays[i]));
+    });
+    timers.push(setTimeout(() => setLoadVisible(false), 1100));
+    return () => timers.forEach(clearTimeout);
+  }, [pathname]);
+
+  // — Scroll shadow —
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    window.addEventListener('scroll', onScroll);
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Profile picture
   const actualUser = (userProfile as any)?.user || userProfile;
   const dbProfileImage = actualUser?.profileImage || actualUser?.profilePicture;
-  
-  const profileImageUrl = dbProfileImage && dbProfileImage.trim() !== ''
-    ? (dbProfileImage.startsWith('http') || dbProfileImage.startsWith('//') 
-        ? dbProfileImage 
-        : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
-    : actualUser?.email || userProfile?.email
-      ? getComprehensiveProfilePictureUrl(actualUser?.email || userProfile?.email || '', '')
-      : '';
-  
-  // Get user initials from name or email
-  const userName = actualUser?.firstName && actualUser?.lastName 
+  const profileImageUrl = dbProfileImage?.trim()
+    ? (dbProfileImage.startsWith('http') || dbProfileImage.startsWith('//')
+      ? dbProfileImage
+      : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
+    : getComprehensiveProfilePictureUrl(actualUser?.email || userProfile?.email || '', '');
+
+  const userName = actualUser?.firstName && actualUser?.lastName
     ? `${actualUser.firstName} ${actualUser.lastName}`
     : actualUser?.name || userProfile?.name || '';
   const userEmail = actualUser?.email || userProfile?.email || '';
-  
   const userInitials = userName
-    ? userName.split(' ').map((n: string) => n.charAt(0)).join('').toUpperCase().slice(0, 2) || userEmail.charAt(0).toUpperCase() || 'U'
-    : userEmail
-      ? userEmail.charAt(0).toUpperCase()
-      : 'U';
+    ? userName.split(' ').map((n: string) => n.charAt(0)).join('').toUpperCase().slice(0, 2)
+    : userEmail.charAt(0).toUpperCase() || 'U';
 
-  // Determine current page from pathname if not provided
-  const getCurrentPage = () => {
+  // Active page detection
+  const activePage = (() => {
     if (currentPage !== 'dashboard') return currentPage;
     if (type === 'immigration') {
-      if (pathname === '/immigration-simulations' || pathname === '/immigration-simulations/') return 'dashboard';
-      if (pathname.includes('/booking')) return 'booking';
-      if (pathname.includes('/documents')) return 'documents';
-      if (pathname.includes('/results')) return 'results';
+      if (pathname?.includes('/booking')) return 'booking';
+      if (pathname?.includes('/documents')) return 'documents';
+      if (pathname?.includes('/results')) return 'results';
       return 'dashboard';
     } else {
-      if (pathname === '/simulation-vocale' || pathname === '/simulation-vocale/') return 'dashboard';
-      if (pathname.includes('/booking')) return 'booking';
-      if (pathname.includes('/results')) return 'results';
-      if (pathname.includes('/usage')) return 'usage';
-      if (pathname.includes('/voice')) return 'voice';
+      if (pathname?.includes('/booking')) return 'booking';
+      if (pathname?.includes('/results')) return 'results';
+      if (pathname?.includes('/usage')) return 'usage';
+      if (pathname?.includes('/voice')) return 'voice';
       return 'dashboard';
     }
-  };
+  })();
 
-  const activePage = getCurrentPage();
-
-  // Voice navigation routes
+  // Navigation routes
   const voiceRoutes = [
-    { href: '/simulation-vocale', label: t_('Accueil', 'Home'), page: 'dashboard' },
+    { href: '/simulation-vocale', label: t_('Tableau de bord', 'Dashboard'), page: 'dashboard' },
     { href: '/simulation-vocale/booking', label: t_('Réserver', 'Book'), page: 'booking' },
     { href: '/simulation-vocale/results', label: t_('Résultats', 'Results'), page: 'results' },
     { href: '/simulation-vocale/usage', label: t_('Utilisation', 'Usage'), page: 'usage' },
-    { href: '/simulation-vocale/voice', label: t_('Paramètres', 'Settings'), page: 'voice' }
+    { href: '/simulation-vocale/voice', label: t_('Voix', 'Voice'), page: 'voice' },
   ];
 
-  // Immigration navigation routes
   const immigrationRoutes = [
-    { href: '/immigration-simulations', label: t_('Accueil', 'Home'), page: 'dashboard' },
+    { href: '/immigration-simulations', label: t_('Tableau de bord', 'Dashboard'), page: 'dashboard' },
     { href: '/immigration-simulations/booking', label: t_('Réserver', 'Book'), page: 'booking' },
-    { href: '/immigration-simulations/documents', label: t_('Nos Agents', 'Our Agents'), page: 'documents' },
-    { href: '/immigration-simulations/results', label: t_('Résultats', 'Results'), page: 'results' }
+    { href: '/immigration-simulations/documents', label: t_('Agents', 'Agents'), page: 'documents' },
+    { href: '/immigration-simulations/results', label: t_('Résultats', 'Results'), page: 'results' },
   ];
+
+  const routes = type === 'immigration' ? immigrationRoutes : voiceRoutes;
+  const homeHref = type === 'immigration' ? '/immigration-simulations' : '/simulation-vocale';
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 w-full px-6 py-4 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between gap-4">
-          {/* Left: Sound Wave Icon and Title */}
+    <>
+      {/* ── Loading Progress Bar (Zuyd style) ─────────────────────────── */}
+      <div
+        className="fixed top-0 left-0 right-0 z-[200] h-[3px] transition-opacity duration-300"
+        style={{ opacity: loadVisible ? 1 : 0 }}
+      >
+        <div
+          className="h-full bg-[#2ECC71] transition-all duration-300 ease-out"
+          style={{ width: `${loadProgress}%` }}
+        />
+      </div>
+
+      {/* ── Main Header Bar ───────────────────────────────────────────── */}
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 bg-white dark:bg-black transition-shadow duration-200 border-b border-black/10 dark:border-white/10 ${scrolled ? 'shadow-md' : ''
+          }`}
+        style={{ paddingTop: '3px' /* make room for progress bar */ }}
+      >
+        <div className="max-w-[1400px] mx-auto px-6 h-14 flex items-center justify-between gap-6">
+
+          {/* LEFT — Back link + Brand */}
           <div className="flex items-center gap-4 flex-shrink-0">
-            <div className="relative flex items-end gap-1 h-7">
-              <div className="w-1 bg-[#2ECC71] rounded-full" style={{ height: '12px', animation: 'pulse 1s ease-in-out infinite' }} />
-              <div className="w-1 bg-[#2ECC71] rounded-full" style={{ height: '18px', animation: 'pulse 1s ease-in-out infinite 0.2s' }} />
-              <div className="w-1 bg-[#2ECC71] rounded-full" style={{ height: '24px', animation: 'pulse 1s ease-in-out infinite 0.4s' }} />
-              <div className="w-1 bg-[#2ECC71] rounded-full" style={{ height: '18px', animation: 'pulse 1s ease-in-out infinite 0.6s' }} />
-              <div className="w-1 bg-[#2ECC71] rounded-full" style={{ height: '12px', animation: 'pulse 1s ease-in-out infinite 0.8s' }} />
-            </div>
-            <Link href={type === 'immigration' ? '/immigration-simulations' : '/simulation-vocale'} className="flex items-center">
-              <span className="text-base text-black dark:text-white font-semibold tracking-tight">
-                {type === 'immigration' 
-                  ? t_("Simulations d'Immigration", "Immigration Simulations")
-                  : t_("Pratique d'Entretien IA", "AI Interview Practice")
-                }
-              </span>
+            <button
+              onClick={() => router.push('/home')}
+              className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white transition-colors group"
+              aria-label="Back to home"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
+              <span className="hidden sm:inline">AURA</span>
+            </button>
+
+            {/* Divider */}
+            <span className="w-px h-5 bg-black/15 dark:bg-white/15" />
+
+            {/* Section name */}
+            <Link href={homeHref} className="flex items-center gap-2 group">
+              <div className="flex items-center gap-1.5">
+                {type === 'voice' ? (
+                  /* Animated voice bars */
+                  <div className="flex items-end gap-[2px] h-4">
+                    {[12, 16, 20, 16, 12].map((h, i) => (
+                      <span
+                        key={i}
+                        className="w-[3px] bg-[#2ECC71] inline-block"
+                        style={{
+                          height: `${h}px`,
+                          animation: `zuyd-bar-pulse 1.2s ease-in-out ${i * 0.15}s infinite alternate`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <Globe className="w-4 h-4 text-[#2ECC71]" />
+                )}
+                <span className="font-bold text-sm tracking-tight text-black dark:text-white uppercase">
+                  {type === 'immigration'
+                    ? t_("Immigration", "Immigration")
+                    : t_("Oral", "Oral")}
+                </span>
+              </div>
             </Link>
           </div>
-          
-          {/* Center: Navigation Links */}
-          <nav className="flex items-center gap-2 flex-1 justify-center">
-            {(type === 'voice' ? voiceRoutes : immigrationRoutes).map((route) => (
-              <Link
-                key={route.href}
-                href={route.href}
-                className={`relative px-5 py-2 transition-all duration-200 whitespace-nowrap text-sm font-medium ${
-                  activePage === route.page
-                    ? 'text-black bg-[#2ECC71] hover:bg-[#27AE60] rounded-full font-semibold' 
-                    : 'text-gray-700 dark:text-white/80 hover:text-[#2ECC71] hover:bg-[#2ECC71]/10 rounded-full'
-                }`}
-              >
-                {route.label}
-              </Link>
-            ))}
+
+          {/* CENTER — Navigation */}
+          <nav className="hidden md:flex items-center gap-0 flex-1 justify-center">
+            {routes.map((route) => {
+              const isActive = activePage === route.page;
+              return (
+                <Link
+                  key={route.href}
+                  href={route.href}
+                  className={`relative px-4 py-[18px] text-[13px] font-medium tracking-wide transition-colors whitespace-nowrap ${isActive
+                    ? 'text-black dark:text-white'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white'
+                    }`}
+                >
+                  {route.label}
+                  {/* Zuyd-style bottom border indicator — NO rounded corners */}
+                  {isActive && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[3px] bg-[#2ECC71]" />
+                  )}
+                </Link>
+              );
+            })}
           </nav>
-          
-          {/* Right: Profile Picture */}
+
+          {/* RIGHT — Avatar */}
           <div className="flex items-center gap-3 flex-shrink-0">
-            <Avatar className="w-10 h-10 border-2 border-[#2ECC71]/50">
-              <AvatarImage 
-                src={profileImageUrl}
-                alt={userName || userEmail || 'User'}
-                className="object-cover"
-              />
-              <AvatarFallback className="bg-[#2ECC71] text-black font-semibold text-sm">
+            <Avatar className="w-8 h-8 border border-black/10 dark:border-white/20" style={{ borderRadius: 0 }}>
+              <AvatarImage src={profileImageUrl} alt={userName || userEmail || 'User'} className="object-cover" />
+              <AvatarFallback className="bg-[#2ECC71] text-black font-bold text-xs" style={{ borderRadius: 0 }}>
                 {userInitials}
               </AvatarFallback>
             </Avatar>
           </div>
         </div>
-      </div>
-    </div>
+      </header>
+
+      {/* ── Spacer ─────────────────────────────────────────────────────── */}
+      <div className="h-14" />
+
+      {/* ── Keyframes injection ───────────────────────────────────────── */}
+      <style>{`
+        @keyframes zuyd-bar-pulse {
+          0%   { transform: scaleY(0.5); }
+          100% { transform: scaleY(1.1); }
+        }
+      `}</style>
+    </>
   );
 }

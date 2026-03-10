@@ -21,7 +21,7 @@ class SocketService {
     this.user = user;
 
     // Initialize Socket.IO connection
-    this.socket = io(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001', {
+    this.socket = io(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003', {
           auth: {
         userId: user.id,
         userRole: user.role,

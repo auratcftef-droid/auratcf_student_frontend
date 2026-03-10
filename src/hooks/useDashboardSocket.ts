@@ -31,7 +31,7 @@ export const useDashboardSocket = () => {
 
         // Initialize socket connection
         // Ensure we use the correct URL from environment or default
-        const socketUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+        const socketUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
         // Remove /api if it's part of the URL as socket.io usually connects to root
         const baseUrl = socketUrl.replace(/\/api$/, '');
 

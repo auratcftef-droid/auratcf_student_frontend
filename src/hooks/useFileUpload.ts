@@ -52,8 +52,8 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
 
     const finalApiUrl = apiUrl || 
       (typeof window !== 'undefined'
-        ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
-        : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api')
+        ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
+        : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api')
 
     const token = typeof window !== 'undefined' 
       ? (localStorage.getItem('access_token') || 

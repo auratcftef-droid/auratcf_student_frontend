@@ -50,8 +50,8 @@ export default function GoogleAuthButton({
       
       // Get API URL - check both client and server side
       const apiUrl = typeof window !== 'undefined'
-        ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
-        : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
+        ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
+        : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
       
       console.log('🔍 Google Auth - API URL:', apiUrl)
       console.log('🔍 Google Auth - Sending request to:', `${apiUrl}/auth/social/google`)

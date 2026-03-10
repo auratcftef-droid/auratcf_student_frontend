@@ -16,7 +16,7 @@ export async function GET(
       }, { status: 400 });
     }
     
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001';
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003';
     const token = request.nextUrl.searchParams.get('token');
     const authHeader = token 
       ? `Bearer ${token}` 

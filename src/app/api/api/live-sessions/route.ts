@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
     const queryString = searchParams.toString()
     
     // Call backend live sessions API
-    const backendUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/live-sessions${queryString ? `?${queryString}` : ''}`
+    const backendUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'}/live-sessions${queryString ? `?${queryString}` : ''}`
     
     const response = await fetch(backendUrl, {
       method: 'GET',
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     
     // Call backend live sessions API
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/live-sessions`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'}/live-sessions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

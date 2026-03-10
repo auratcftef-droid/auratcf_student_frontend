@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Forward to backend
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001';
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003';
     const authHeader = request.headers.get('authorization') || '';
     
     const response = await fetch(`${backendUrl}/api/voice-simulation/book`, {

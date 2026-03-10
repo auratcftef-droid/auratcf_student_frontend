@@ -907,10 +907,10 @@ export default function StudentMessagesPage() {
     let cleanPath = profileImage.replace(/^\/+/, '') // Remove leading slashes
     if (cleanPath.startsWith('uploads/')) {
       // If it already has uploads/ prefix, don't add another one
-      return `http://localhost:3001/${cleanPath}`
+      return `http://localhost:3003/${cleanPath}`
       } else {
       // If it doesn't have uploads/ prefix, add it
-      return `http://localhost:3001/uploads/${cleanPath}`
+      return `http://localhost:3003/uploads/${cleanPath}`
     }
   }
 

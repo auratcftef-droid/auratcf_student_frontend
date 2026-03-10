@@ -20,7 +20,7 @@ export async function GET(
     // Get backend URL - try multiple environment variable options
     const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 
                        process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 
-                       'http://localhost:3001';
+                       'http://localhost:3003';
     
     // Handle token from query parameter (for email links)
     const token = request.nextUrl.searchParams.get('token');

@@ -46,7 +46,7 @@ export default function SubscriptionPage() {
         if (plansResponse.success && plansResponse.data) {
           const plansData = (plansResponse.data as any).plans || plansResponse.data
           const plansArray = Array.isArray(plansData) ? plansData : []
-          
+
           // Filter out FREE plan and map backend data to frontend format
           const mappedPlans = plansArray
             .filter((plan: any) => plan.tier !== 'FREE' && plan.id !== 'free')
@@ -63,22 +63,27 @@ export default function SubscriptionPage() {
               const maxSims = plan.maxSimulations !== null && plan.maxSimulations !== undefined
                 ? plan.maxSimulations
                 : getDefaultMaxSims(plan.tier);
-              
+
               return {
-              id: plan.id || plan.tier?.toLowerCase() || 'essential',
-              title: plan.name || plan.nameEn || plan.id || 'Plan',
-              description: lang === 'fr' ? (plan.description || '') : (plan.descriptionEn || plan.description || ''),
-              monthlyPrice: plan.price || 0,
-              features: plan.features || [],
+                id: plan.id || plan.tier?.toLowerCase() || 'essential',
+                title: plan.name || plan.nameEn || plan.id || 'Plan',
+                description: lang === 'fr' ? (plan.description || '') : (plan.descriptionEn || plan.description || ''),
+                monthlyPrice: plan.price || 0,
+                features: plan.features || [],
                 maxSimulations: maxSims,
-              icon: plan.id === 'essential' || plan.tier === 'ESSENTIAL' ? <Shield className="h-6 w-6" /> :
-                    plan.id === 'premium' || plan.tier === 'PREMIUM' ? <Crown className="h-6 w-6" /> :
+                maxVoiceSims: plan.maxVoiceSims,
+                maxImmSims: plan.maxImmSims,
+                maxTcfTefSims: plan.maxTcfTefSims,
+                maxTests: plan.maxTests,
+                maxLiveSessions: plan.maxLiveSessions,
+                icon: plan.id === 'essential' || plan.tier === 'ESSENTIAL' ? <Shield className="h-6 w-6" /> :
+                  plan.id === 'premium' || plan.tier === 'PREMIUM' ? <Crown className="h-6 w-6" /> :
                     plan.id === 'pro' || plan.tier === 'PRO' ? <Sparkles className="h-6 w-6" /> :
-                    <Shield className="h-6 w-6" />,
-              popular: plan.isPopular || false
+                      <Shield className="h-6 w-6" />,
+                popular: plan.isPopular || false
               };
             })
-          
+
           console.log('📡 Subscription plans loaded:', mappedPlans)
           setPlans(mappedPlans)
         }
@@ -331,25 +336,22 @@ export default function SubscriptionPage() {
         <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-gray-700 px-2 py-1">
           <button
             onClick={() => setPeriod("monthly")}
-            className={`rounded-full px-3 py-1 text-sm transition-colors ${
-              period === "monthly" ? "bg-[#007BFF] text-white" : "hover:bg-accent text-muted-foreground"
-            }`}
+            className={`rounded-full px-3 py-1 text-sm transition-colors ${period === "monthly" ? "bg-[#007BFF] text-white" : "hover:bg-accent text-muted-foreground"
+              }`}
           >
             {t("Mensuel", "Monthly")}
           </button>
           <button
             onClick={() => setPeriod("quarterly")}
-            className={`rounded-full px-3 py-1 text-sm transition-colors ${
-              period === "quarterly" ? "bg-[#007BFF] text-white" : "hover:bg-accent text-muted-foreground"
-            }`}
+            className={`rounded-full px-3 py-1 text-sm transition-colors ${period === "quarterly" ? "bg-[#007BFF] text-white" : "hover:bg-accent text-muted-foreground"
+              }`}
           >
             {t("Trimestriel", "Quarterly")}
           </button>
           <button
             onClick={() => setPeriod("yearly")}
-            className={`rounded-full px-3 py-1 text-sm transition-colors ${
-              period === "yearly" ? "bg-[#007BFF] text-white" : "hover:bg-accent text-muted-foreground"
-            }`}
+            className={`rounded-full px-3 py-1 text-sm transition-colors ${period === "yearly" ? "bg-[#007BFF] text-white" : "hover:bg-accent text-muted-foreground"
+              }`}
           >
             {t("Annuel", "Annual")}
           </button>
@@ -443,6 +445,20 @@ export default function SubscriptionPage() {
               </thead>
               <tbody>
                 <tr>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground font-medium">
+                    {t("Niveaux linguistiques couverts", "Eligible Language Levels")}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center font-semibold text-[#007BFF]">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.eligibleLevels?.join(", ") || "A1, A2, B1") : "A1, A2, B1"}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center font-semibold text-[#007BFF] bg-[#007BFF]/5">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.eligibleLevels?.join(", ") || "A1 - C2") : "A1 - C2"}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center font-semibold text-[#007BFF]">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.eligibleLevels?.join(", ") || "A1 - C2") : "A1 - C2"}
+                  </td>
+                </tr>
+                <tr>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">
                     {t("Cours A1-A2 (gratuits)", "A1-A2 courses (free)")}
                   </td>
@@ -458,24 +474,58 @@ export default function SubscriptionPage() {
                 </tr>
                 <tr>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">
-                    {t("Tests blancs complets", "Full mock exams")}
+                    {t("Simulations Vocales", "Voice Simulations")}
                   </td>
-                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">{t("Limité B1", "B1 limited")}</td>
-                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">{t("Illimité", "Unlimited")}</td>
-                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">{t("Illimité", "Unlimited")}</td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxVoiceSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxVoiceSims || "—") : "5"}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxVoiceSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxVoiceSims || "—") : "10"}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxVoiceSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxVoiceSims || "—") : "20"}
+                  </td>
                 </tr>
                 <tr>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">
-                    {t("Simulations (tests, vocales, immigration)", "Simulations (tests, voice, immigration)")}
+                    {t("Simulations Immigration", "Immigration Simulations")}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {(plans.length > 0 ? plans.find(p => p.id === 'essential')?.maxSimulations : staticPlans.find(p => p.id === 'essential')?.maxSimulations) || 25}
+                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxImmSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxImmSims || "—") : "5"}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {(plans.length > 0 ? plans.find(p => p.id === 'premium')?.maxSimulations : staticPlans.find(p => p.id === 'premium')?.maxSimulations) || 40}
+                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxImmSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxImmSims || "—") : "15"}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {(plans.length > 0 ? plans.find(p => p.id === 'pro+')?.maxSimulations : staticPlans.find(p => p.id === 'pro+')?.maxSimulations) || 60}
+                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxImmSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxImmSims || "—") : "25"}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">
+                    {t("Pratiques TCF/TEF", "TCF/TEF Practice")}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTcfTefSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTcfTefSims || "—") : "2"}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTcfTefSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTcfTefSims || "—") : "5"}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTcfTefSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTcfTefSims || "—") : "10"}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">
+                    {t("Tests blancs", "Mock exams")}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTests === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTests || "—") : "5"}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTests === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTests || "—") : t("Sans limite", "No limit")}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTests === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTests || "—") : t("Sans limite", "No limit")}
                   </td>
                 </tr>
                 <tr>
@@ -541,9 +591,8 @@ function PlanCard({
 
   return (
     <Card
-      className={`relative cursor-pointer transition-all duration-300 bg-card border-gray-200 dark:border-gray-700 ${
-        highlight ? "ring-2 ring-[#2ECC71] shadow-lg" : ""
-      } ${selected ? "ring-2 ring-[#007BFF] shadow-lg scale-105" : ""} ${hovered ? "shadow-xl scale-102" : ""}`}
+      className={`relative cursor-pointer transition-all duration-300 bg-card border-gray-200 dark:border-gray-700 ${highlight ? "ring-2 ring-[#2ECC71] shadow-lg" : ""
+        } ${selected ? "ring-2 ring-[#007BFF] shadow-lg scale-105" : ""} ${hovered ? "shadow-xl scale-102" : ""}`}
       onClick={onSelect}
       onMouseEnter={onHover}
       onMouseLeave={onLeave}
@@ -589,11 +638,10 @@ function PlanCard({
         </ul>
 
         <Button
-          className={`w-full transition-all duration-200 ${
-            selected
-              ? "bg-[#007BFF] hover:bg-[#007BFF]/90 text-white"
-              : "bg-muted hover:bg-accent text-foreground border border-gray-200 dark:border-gray-700"
-          }`}
+          className={`w-full transition-all duration-200 ${selected
+            ? "bg-[#007BFF] hover:bg-[#007BFF]/90 text-white"
+            : "bg-muted hover:bg-accent text-foreground border border-gray-200 dark:border-gray-700"
+            }`}
         >
           {selected ? t("Sélectionné", "Selected") : cta}
         </Button>

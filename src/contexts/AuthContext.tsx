@@ -36,7 +36,7 @@ interface AuthContextType {
     lastName: string
     phone?: string
     country?: string
-  }) => Promise<{ success: boolean; user?: User; error?: string }>
+  }) => Promise<{ success: boolean; user?: User; message?: string; error?: string }>
   checkAuthStatus: () => Promise<void>
   isAuthenticated: boolean
   isAdmin: boolean
@@ -70,10 +70,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   useEffect(() => {
     setMounted(true)
-    
+
     // Don't clear any user data from localStorage - preserve all sessions
     // This ensures admin/manager users stay logged in on refresh
-    
+
     checkAuthStatus()
 
     // Setup session monitoring
@@ -131,9 +131,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       console.log('Token expiring soon, refreshing...')
-      
+
       // Call refresh endpoint
-      const response = await apiClient.post<{tokens: {accessToken: string, refreshToken: string}}>('/auth/refresh', {
+      const response = await apiClient.post<{ tokens: { accessToken: string, refreshToken: string } }>('/auth/refresh', {
         refreshToken: session.refreshToken
       })
 
@@ -146,7 +146,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           expiresAt: Date.now() + (15 * 60 * 1000),
           lastActivity: Date.now()
         }
-        
+
         await SessionManager.saveSession(newSession)
         console.log('Token refreshed successfully')
         return true
@@ -197,7 +197,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         // Try to refresh token if needed
         const tokenValid = await refreshTokenIfNeeded()
-        
+
         if (!tokenValid) {
           console.log('Token refresh failed, attempting verification...')
         }
@@ -205,7 +205,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // Validate session with backend
         try {
           const verifyResponse = await apiClient.get('/auth/verify')
-          
+
           if (verifyResponse.success) {
             console.log('Session validated successfully')
             clearTimeout(timeoutId)
@@ -213,10 +213,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             updateAuthCookies(userData)
             setLoading(false)
             return
+          } else {
+            throw new Error(verifyResponse.error?.message || 'Verification returned false success')
           }
         } catch (verifyError: any) {
           console.error('Session verification failed:', verifyError?.response?.status)
-          
+
           // If 401 or network error, session is invalid - clear everything
           if (verifyError?.response?.status === 401 || verifyError?.code === 'ERR_NETWORK' || verifyError?.code === 'ECONNABORTED') {
             console.log('Unauthorized - clearing session')
@@ -228,7 +230,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setLoading(false)
             return
           }
-          
+
           // For other errors, try to refresh token one more time
           const refreshed = await refreshTokenIfNeeded()
           if (refreshed) {
@@ -238,7 +240,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setLoading(false)
             return
           }
-          
+
           // If refresh also fails, clear session
           console.log('Both verification and refresh failed - clearing session')
           await SessionManager.clearSession()
@@ -351,10 +353,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // Import the authService dynamically to avoid circular dependencies
       const { authService } = await import('@/lib/services/authService')
       const result = await authService.signInWithGoogle()
-      
+
       if (result.success && result.data) {
         const { user: userData, tokens } = result.data
-        
+
         // Create session data
         const sessionData = {
           user: userData,
@@ -366,22 +368,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         // Set user immediately for faster redirect
         setUser(userData)
-        
+
         // Update cookies to sync with session
         updateAuthCookies(userData)
-        
+
         // Set tokens in API client for immediate use
         const { apiClient } = await import('@/lib/api-client')
         apiClient.setTokens(tokens)
-        
+
         // Save session in background (non-blocking)
         SessionManager.saveSession(sessionData).catch(error => {
           console.error('Failed to save session:', error)
         })
-        
+
         // Don't redirect here - let the login page handle it
         // This prevents race conditions with multiple redirects
-        
+
         return { success: true, user: userData }
       } else {
         // Handle specific popup blocked error
@@ -390,7 +392,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setError(errorMessage)
           return { success: false, error: errorMessage }
         }
-        
+
         const errorMessage = result.error?.message || 'Google login failed'
         setError(errorMessage)
         return { success: false, error: errorMessage }
@@ -469,24 +471,29 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       // Use token-aware helper so Authorization header is set globally
       const response = await apiClient.register(userData)
-      
-      if (response.success && response.data) {
-        const { user: newUser, tokens } = response.data as any
 
-        // Also persist a structured session for our SessionManager consumers
-        const sessionData = {
-          user: newUser,
-          accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
-          expiresAt: Date.now() + (15 * 60 * 1000),
-          lastActivity: Date.now()
+      if (response.success) {
+        if (response.data?.user && response.data?.tokens) {
+          const { user: newUser, tokens } = response.data as any
+
+          // Also persist a structured session for our SessionManager consumers
+          const sessionData = {
+            user: newUser,
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+            expiresAt: Date.now() + (15 * 60 * 1000),
+            lastActivity: Date.now()
+          }
+          await SessionManager.saveSession(sessionData)
+
+          setUser(newUser)
+          updateAuthCookies(newUser)
+
+          return { success: true, user: newUser }
+        } else {
+          // Blind registration case
+          return { success: true, message: response.message }
         }
-        await SessionManager.saveSession(sessionData)
-
-        setUser(newUser)
-        updateAuthCookies(newUser)
-        
-        return { success: true, user: newUser }
       } else {
         const errorMessage = response.error?.message || 'Registration failed'
         setError(errorMessage)

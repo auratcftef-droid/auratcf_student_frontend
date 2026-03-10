@@ -20,7 +20,7 @@ export async function PUT(
     const body = await request.json();
     const { newDate, voicePreference } = body;
     
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001';
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003';
     const authHeader = request.headers.get('authorization') || '';
     
     console.log('📅 Frontend API route: Rescheduling simulation:', {

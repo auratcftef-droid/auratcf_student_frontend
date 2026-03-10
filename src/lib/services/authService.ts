@@ -34,9 +34,12 @@ export interface AuthTokens {
 
 export interface AuthResponse {
   success: boolean
+  message?: string
   data?: {
     user: User
     tokens: AuthTokens
+    firebaseUid?: string
+    isNewUser?: boolean
   }
   error?: {
     message: string
@@ -124,27 +127,14 @@ class AuthService {
    */
   async register(data: RegisterData): Promise<AuthResponse> {
     try {
-      // IMPORTANT: apiClient already wraps the backend payload in { success, data }
-      // so we should ask for the concrete payload shape here, not AuthResponse again
-      const response = await apiClient.post<{ user: User; tokens: AuthTokens }>(
+      // Backend now returns { success: true, message: "..." } with no user/tokens to prevent account enumeration.
+      const response = await apiClient.post<any>(
         '/auth/register',
         data
       )
 
-      if (response.success && response.data) {
-        const { user, tokens } = response.data
-
-        this.currentUser = user
-        this.notifyAuthStateListeners(this.currentUser)
-
-        // Store tokens
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('accessToken', tokens.accessToken)
-          localStorage.setItem('refreshToken', tokens.refreshToken)
-          localStorage.setItem('user', JSON.stringify(user))
-        }
-
-        return { success: true, data: { user, tokens } }
+      if (response.success) {
+        return { success: true, message: response.message }
       }
 
       return {
@@ -173,7 +163,7 @@ class AuthService {
     try {
       // Step 1: Authenticate with Firebase
       const firebaseResult = await signInWithGoogle()
-      
+
       if (!firebaseResult.success || !firebaseResult.user) {
         return {
           success: false,
@@ -186,7 +176,7 @@ class AuthService {
 
       // Step 2: Get ID token from Firebase
       const idToken = await firebaseResult.user.getIdToken()
-      
+
       // Step 3: Send to backend for verification and user creation/login
       const response = await apiClient.post<{ user: User; tokens: AuthTokens }>('/auth/social/google', {
         idToken,
@@ -195,7 +185,7 @@ class AuthService {
         lastName: firebaseResult.user.displayName?.split(' ').slice(1).join(' ') || '',
         profileImage: firebaseResult.user.photoURL
       })
-      
+
       if (response.success && response.data) {
         this.currentUser = response.data.user
         this.notifyAuthStateListeners(this.currentUser)
@@ -207,7 +197,7 @@ class AuthService {
           localStorage.setItem('user', JSON.stringify(response.data.user))
         }
       }
-      
+
       return {
         success: response.success,
         data: response.data,
@@ -215,10 +205,10 @@ class AuthService {
       } as AuthResponse
     } catch (error: any) {
       console.error('Google sign-in error:', error)
-      
+
       // Sign out from Firebase on error
       await signOutUser()
-      
+
       return {
         success: false,
         error: {
@@ -235,7 +225,7 @@ class AuthService {
   async adminLogin(credentials: LoginCredentials): Promise<AuthResponse> {
     try {
       const response = await apiClient.post<AuthResponse>('/auth/login', credentials)
-      
+
       if (response.success && response.data && response.data.data) {
         // Verify role is admin or manager
         const userRole = response.data.data.user.role
@@ -259,7 +249,7 @@ class AuthService {
           localStorage.setItem('user', JSON.stringify(response.data.data.user))
         }
       }
-      
+
       return response.data || { success: false, error: { message: 'No data received' } }
     } catch (error: any) {
       console.error('Admin login error:', error)
@@ -280,23 +270,37 @@ class AuthService {
     try {
       // Sign out from Firebase if signed in
       await signOutUser()
-      
+
       // Clear local storage
       if (typeof window !== 'undefined') {
         localStorage.removeItem('accessToken')
         localStorage.removeItem('refreshToken')
         localStorage.removeItem('user')
       }
-      
+
       // Clear current user
       this.currentUser = null
       this.notifyAuthStateListeners(null)
-      
+
       // Call backend logout
       await apiClient.post('/auth/logout')
     } catch (error) {
       console.error('Logout error:', error)
     }
+  }
+
+  /**
+   * Get all active sessions (devices)
+   */
+  async getSessions(): Promise<any> {
+    return apiClient.get('/auth/sessions')
+  }
+
+  /**
+   * Revoke a specific session
+   */
+  async revokeSession(sessionId: string): Promise<any> {
+    return apiClient.delete(`/auth/sessions/${sessionId}`)
   }
 
   /**
@@ -306,7 +310,7 @@ class AuthService {
     if (this.currentUser) {
       return this.currentUser
     }
-    
+
     // Try to get from localStorage
     if (typeof window !== 'undefined') {
       const storedUser = localStorage.getItem('user')
@@ -319,7 +323,7 @@ class AuthService {
         }
       }
     }
-    
+
     return null
   }
 
@@ -359,7 +363,7 @@ class AuthService {
    */
   onAuthStateChange(callback: (user: User | null) => void): () => void {
     this.authStateListeners.push(callback)
-    
+
     // Return unsubscribe function
     return () => {
       const index = this.authStateListeners.indexOf(callback)
@@ -392,11 +396,11 @@ class AuthService {
     if (error.response?.data?.error?.message) {
       return error.response.data.error.message
     }
-    
+
     if (error.message) {
       return error.message
     }
-    
+
     return 'Une erreur inattendue s\'est produite. Veuillez réessayer.'
   }
 }

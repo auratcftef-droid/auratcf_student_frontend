@@ -76,11 +76,11 @@ export default function ProfileImageUpload({
       let finalImageUrl = imageUrl
       if (imageUrl && !imageUrl.startsWith('http')) {
         if (imageUrl.startsWith('/uploads')) {
-          finalImageUrl = `http://localhost:3001${imageUrl}`
+          finalImageUrl = `http://localhost:3003${imageUrl}`
         } else if (imageUrl.startsWith('/')) {
-          finalImageUrl = `http://localhost:3001${imageUrl}`
+          finalImageUrl = `http://localhost:3003${imageUrl}`
         } else {
-          finalImageUrl = `http://localhost:3001/uploads/${imageUrl}`
+          finalImageUrl = `http://localhost:3003/uploads/${imageUrl}`
         }
       }
 

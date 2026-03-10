@@ -434,7 +434,7 @@ export default function UnifiedMessagingPage({
       }
 
       console.log('📤 Sending message to:', selectedContact.email)
-      const response = await fetch('http://localhost:3001/api/messages', {
+      const response = await fetch('http://localhost:3003/api/messages', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -555,7 +555,7 @@ export default function UnifiedMessagingPage({
       formData.append('type', 'audio')
 
       console.log('📤 Sending voice message to:', selectedContact.email)
-      const response = await fetch('http://localhost:3001/api/messages/upload', {
+      const response = await fetch('http://localhost:3003/api/messages/upload', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -831,7 +831,7 @@ export default function UnifiedMessagingPage({
         if (!token) return
         
         console.log('🟢 Sending presence update: User is online')
-        await fetch('http://localhost:3001/api/messages/presence', {
+        await fetch('http://localhost:3003/api/messages/presence', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -860,7 +860,7 @@ export default function UnifiedMessagingPage({
             JSON.stringify({ userId: user.id, isOnline: false })
           ], { type: 'application/json' })
           navigator.sendBeacon(
-            'http://localhost:3001/api/messages/presence-offline',
+            'http://localhost:3003/api/messages/presence-offline',
             payload
           )
         } catch {}
@@ -900,7 +900,7 @@ export default function UnifiedMessagingPage({
           
           // Mark each message as read
           for (const msg of unreadMessages) {
-            await fetch(`http://localhost:3001/api/messages/${msg.id}/read`, {
+            await fetch(`http://localhost:3003/api/messages/${msg.id}/read`, {
               method: 'PUT',
               headers: {
                 'Content-Type': 'application/json',

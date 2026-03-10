@@ -69,6 +69,7 @@ export default function SignupPage() {
     user,
     loading: authLoading,
     register,
+    signInWithGoogle,
     isAuthenticated,
     isStudent
   } = useAuth()
@@ -141,7 +142,7 @@ export default function SignupPage() {
       const registrationData = {
         firstName: formData.firstName,
         lastName: formData.lastName,
-        email: formData.email,
+        email: formData.email.toLowerCase(),
         password: formData.password,
         phone: formData.phone,
         country: formData.country
@@ -150,17 +151,24 @@ export default function SignupPage() {
       const result = await register(registrationData)
 
       if (result.success) {
-        setSuccess(t("Inscription réussie! Redirection vers votre espace...", "Registration successful! Redirecting to your space..."))
+        // BLIND REGISTRATION: We no longer auto-login. 
+        // We show a generic success message and clear the form.
+        setSuccess(t(
+          "Si cet e-mail est valide, un lien de confirmation a été envoyé. Veuillez consulter votre boîte de réception.",
+          "If this email is valid, a confirmation link has been sent. Please check your inbox."
+        ))
 
-        if (typeof document !== 'undefined') {
-          document.cookie = 'auth=1; path=/'
-          document.cookie = 'role=STUDENT; path=/'
-          document.cookie = 'hasAccount=1; path=/'
-        }
+        // Clear sensitive data
+        setFormData({
+          ...formData,
+          password: "",
+          confirmPassword: ""
+        })
 
+        // Optional: Redirect to login after a delay
         setTimeout(() => {
-          router.push('/home')
-        }, 1000)
+          router.push('/connexion')
+        }, 5000)
       } else {
         setError(result.error || t("Erreur d'inscription", "Registration error"))
       }
@@ -178,15 +186,13 @@ export default function SignupPage() {
     setSuccess("")
 
     try {
-      const result = await authService.signInWithGoogle()
+      const result = await signInWithGoogle()
 
       if (result.success) {
         setSuccess(t("Inscription Google réussie! Redirection...", "Google signup successful! Redirecting..."))
-        setTimeout(() => {
-          router.push('/accueil')
-        }, 1500)
+        router.push('/home')
       } else {
-        setError(result.error?.message || t("Erreur d'inscription Google", "Google signup error"))
+        setError(result.error || t("Erreur d'inscription Google", "Google signup error"))
       }
     } catch (err: any) {
       setError(err.message || t("Erreur d'inscription Google", "Google signup error"))
@@ -195,12 +201,12 @@ export default function SignupPage() {
     }
   }
 
-  if (false && authLoading) {
+  if (authLoading) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-slate-950">
+      <main className="min-h-screen flex items-center justify-center bg-white dark:bg-slate-950">
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500 mx-auto" />
-          <p className="mt-3 text-slate-400 text-sm">{t("Chargement...", "Loading...")}</p>
+          <p className="mt-3 text-slate-500 dark:text-slate-400 text-sm">{t("Chargement...", "Loading...")}</p>
         </div>
       </main>
     )

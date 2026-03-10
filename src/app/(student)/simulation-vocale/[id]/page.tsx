@@ -1177,7 +1177,7 @@ function SimulationRoomContent() {
   const userProfileImageUrl = dbProfileImage && dbProfileImage.trim() !== ''
     ? (dbProfileImage.startsWith('http') || dbProfileImage.startsWith('//')
       ? dbProfileImage
-      : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
+      : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
     : getComprehensiveProfilePictureUrl(userEmail, '');
 
   // Format elapsed time

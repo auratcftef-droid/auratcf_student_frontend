@@ -126,7 +126,7 @@ export default function QuoiDeNeufPage() {
       ? process.env.NEXT_PUBLIC_API_URL.replace('/api', '')
       : typeof window !== 'undefined' && window.location.hostname !== 'localhost'
         ? `https://${window.location.hostname}`
-        : 'http://localhost:3001'
+        : 'http://localhost:3003'
     
     if (url.startsWith('/uploads')) return `${apiBaseUrl}${url}`
     if (url.startsWith('/')) return `${apiBaseUrl}${url}`

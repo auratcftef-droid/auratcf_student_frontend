@@ -36,8 +36,8 @@ class ApiClient {
   constructor() {
     // Get API URL from environment variables (works in both client and server)
     const apiUrl = typeof window !== 'undefined'
-      ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
-      : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
+      ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
+      : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
 
     // Warn if using localhost in production
     if (typeof window !== 'undefined' && apiUrl.includes('localhost') && window.location.hostname !== 'localhost') {
@@ -91,19 +91,8 @@ class ApiClient {
         }
       }
 
-      // TEMPORARY FIX: If no token found, create one for student
-      if (!this.accessToken) {
-        console.log('🔧 No token found, creating temporary student token...')
-        const tempToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImNtaDkxczVsNzAwMDQxZXI4ZHJhb3BkNHEiLCJ1c2VySWQiOiJjbWg5MXM1bDcwMDA0MWVyOGRyYW9wZDRxIiwiZW1haWwiOiJ0aW1hY2xhdWRlQGdtYWlsLmNvbSIsInJvbGUiOiJTVFVERU5UIiwic3Vic2NyaXB0aW9uVGllciI6IkZSRUUiLCJ0eXBlIjoiYWNjZXNzIiwiaWF0IjoxNzYxNzcxODU2LCJleHAiOjE3NjE4NTgyNTYsImF1ZCI6InRjZi10ZWYtYXBwIiwiaXNzIjoidGNmLXRlZi1hcGkifQ.WA45LSmBH-Jbd5sm87tHB4ggdNzM1owFNFO95fxJlug'
-        this.accessToken = tempToken
-        localStorage.setItem('access_token', tempToken)
-      }
-
       if (this.accessToken) {
         this.setAuthHeader(this.accessToken)
-        console.log('🔑 Token loaded and set in API client')
-      } else {
-        console.warn('⚠️ No authentication token found')
       }
     }
 
@@ -112,9 +101,6 @@ class ApiClient {
       (config: any) => {
         if (this.accessToken && config.headers) {
           config.headers.Authorization = `Bearer ${this.accessToken}`
-          console.log('🔑 Adding auth token to request:', this.accessToken.substring(0, 20) + '...')
-        } else {
-          console.log('⚠️ No auth token available for request')
         }
         return config
       },
@@ -565,8 +551,8 @@ class ApiClient {
     email: string
     password: string
     country?: string
-  }): Promise<ApiResponse<{ user: User; tokens: AuthTokens }>> {
-    const response = await this.post<{ user: User; tokens: AuthTokens }>('/auth/register', userData)
+  }): Promise<ApiResponse<any>> {
+    const response = await this.post<any>('/auth/register', userData)
 
     if (response.success && response.data?.tokens) {
       this.setTokens(response.data.tokens)

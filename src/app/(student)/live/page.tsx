@@ -499,11 +499,11 @@ export default function LivePage() {
         return profileImage // Already absolute URL
       } else if (profileImage.startsWith('/uploads') || profileImage.startsWith('/')) {
         // Relative URL - convert to absolute
-        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'
+        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
         return `${backendUrl}${profileImage.startsWith('/') ? '' : '/'}${profileImage}`
       } else {
         // No leading slash - assume it's a relative path
-        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3001'
+        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
         return `${backendUrl}/uploads/${profileImage}`
       }
     }
