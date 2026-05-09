@@ -325,7 +325,7 @@ export default function SimulationResultsPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-muted-foreground">{t("Chargement des résultats...", "Loading results...")}</p>
         </div>
       </div>

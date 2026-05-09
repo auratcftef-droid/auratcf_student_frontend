@@ -130,26 +130,6 @@ export default function LogoutButton({
 }
 
 // Convenience components for different sections
-export function AdminLogoutButton(props: Omit<LogoutButtonProps, 'variant'>) {
-  return (
-    <LogoutButton
-      {...props}
-      variant="destructive"
-      className="bg-red-600 hover:bg-red-700 text-white"
-    />
-  )
-}
-
-export function ManagerLogoutButton(props: Omit<LogoutButtonProps, 'variant'>) {
-  return (
-    <LogoutButton
-      {...props}
-      variant="outline"
-      className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/20"
-    />
-  )
-}
-
 export function StudentLogoutButton(props: Omit<LogoutButtonProps, 'variant'>) {
   return (
     <LogoutButton

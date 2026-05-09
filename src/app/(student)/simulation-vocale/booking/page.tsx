@@ -285,7 +285,7 @@ function BookingPageContent() {
             title={t_("Aperçu de la voix", "Preview voice")}
           >
             {loadingPreview.has(voice.id) ? (
-              <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+              <div className="w-5 h-5 border-2 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
             ) : playingVoice === voice.id ? (
               <Pause className="w-5 h-5" />
             ) : (
@@ -1465,7 +1465,7 @@ function BookingPageContent() {
                 <div className="grid gap-3 max-h-[420px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-[#2ECC71]/30 scrollbar-track-transparent">
                   {loadingVoices ? (
                     <div className="text-center py-8">
-                      <div className="w-8 h-8 border-2 border-[#2ECC71] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                      <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-2" />
                       <p className="text-sm text-muted-foreground">{t_("Chargement des voix...", "Loading voices...")}</p>
                     </div>
                   ) : (
@@ -1494,7 +1494,7 @@ function BookingPageContent() {
                 
                 {loadingVoices ? (
                   <div className="text-center py-8">
-                    <div className="w-8 h-8 border-2 border-[#2ECC71] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                    <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-2" />
                     <p className="text-sm text-muted-foreground">{t_("Chargement des voix...", "Loading voices...")}</p>
                   </div>
                 ) : (
@@ -1608,7 +1608,7 @@ function BookingPageContent() {
           <div className="flex flex-col gap-4">
             {loading ? (
               <div className="text-center py-12">
-                <div className="w-8 h-8 border-2 border-[#2ECC71] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-2" />
                 <p className="text-sm text-muted-foreground">{t_("Chargement...", "Loading...")}</p>
               </div>
             ) : filteredBookings.length === 0 ? (

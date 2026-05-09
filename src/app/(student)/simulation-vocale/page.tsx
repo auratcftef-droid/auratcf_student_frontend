@@ -5,13 +5,14 @@ import { SharedDataProvider, useSharedData } from '@/components/shared-data-prov
 import { Button } from '@/components/ui/button';
 import {
   Clock, CheckCircle2, BarChart3, Trophy, CalendarIcon, ArrowRight,
-  Loader2, AlertTriangle, Info, Crown, Plus, Mic, ChevronLeft,
+  AlertTriangle, Info, Crown, Plus, Mic, ChevronLeft,
   ChevronRight, TrendingUp, Volume2, Play, Headphones,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/components/language-provider';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
+import { useApi } from '@/hooks/useApi';
 import Link from 'next/link';
 import { SimulationHeader } from '@/components/SimulationHeader';
 import Image from 'next/image';
@@ -31,7 +32,7 @@ interface VoiceSimulation {
   pronunciationScore?: number;
   coherenceScore?: number;
   feedback?: string;
-  duration: number;
+  duration?: number;
   createdAt: string;
   questionsData?: any;
   resultsData?: any;
@@ -144,15 +145,35 @@ function SimulationPageContent() {
 
   const t_ = (fr: string, en: string) => lang === 'fr' ? fr : en;
 
-  // State
-  const [simulations, setSimulations] = useState<VoiceSimulation[]>([]);
-  const [monthlyCount, setMonthlyCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [accessGranted, setAccessGranted] = useState(false);
-  const [subscriptionTier, setSubscriptionTier] = useState<string>('FREE');
-  const [hasCheckedAccess, setHasCheckedAccess] = useState(false);
+  // SWR Hooks
+  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/users/quotas' : null);
+  const { data: simsData, isLoading: simsLoading } = useApi('/voice-simulation/history');
+  const { data: statsData } = useApi('/users/stats/count');
+
+  // Logic
+  const hasAccessChecked = !quotasLoading && userProfile !== undefined;
+  
+  const quota = (quotasData as any)?.VOICE_SIMULATIONS;
+
+  const accessGranted = useMemo(() => {
+    if (!hasAccessChecked || !quotasData) return false;
+    return quota?.allowed === true;
+  }, [quotasData, hasAccessChecked, quota]);
+
+  useEffect(() => {
+    // If not loading, and access is denied (quota exhausted or wrong tier), redirect
+    if (hasAccessChecked && !accessGranted) {
+      toast.error(t_('Les simulations vocales nécessitent Premium/Pro ou vous avez atteint votre limite', 'Voice simulations require Premium/Pro or you have reached your limit'));
+      router.push('/abonnement');
+    }
+  }, [hasAccessChecked, accessGranted, router]);
+
+  const simulations = useMemo<VoiceSimulation[]>(() => Array.isArray(simsData) ? simsData : [], [simsData]);
+  const monthlyCount = quota?.used || 0;
+  const monthlyLimit = quota?.limit || 3;
+  const studentCount = (statsData as any)?.totalUsers || 2000;
+
   const [isStarting, setIsStarting] = useState(false);
-  const [studentCount, setStudentCount] = useState(0);
 
   // Exam selection
   const [selectedExam, setSelectedExam] = useState<ExamMode>('TCF');
@@ -190,59 +211,9 @@ function SimulationPageContent() {
   const [heroIdx] = useState(() => Math.floor(Date.now() / 86400000) % heroImages.length);
 
   useEffect(() => {
-    if (userProfile && !hasCheckedAccess) checkAccess();
-  }, [userProfile, hasCheckedAccess]);
-
-  useEffect(() => {
-    if (accessGranted) Promise.all([fetchSims(), fetchCount(), fetchStudentCount()]);
-  }, [accessGranted]);
-
-  useEffect(() => {
     const id = setInterval(() => setTipIndex(p => (p + 1) % tips.length), 15000);
     return () => clearInterval(id);
   }, [tips.length]);
-
-  async function checkAccess() {
-    try {
-      setLoading(true);
-      setHasCheckedAccess(true);
-      const [free, sub] = await Promise.all([
-        apiClient.get('/simulations/free-attempts/count'),
-        apiClient.get('/subscriptions/active'),
-      ]);
-      if (free.success && (free.data as any)?.remainingFreeAttempts > 0) {
-        setSubscriptionTier('FREE_WITH_ATTEMPTS'); setAccessGranted(true); setLoading(false); return;
-      }
-      const tier = (sub.data as any)?.subscription?.tier;
-      setSubscriptionTier(tier || 'FREE');
-      if (tier === 'PREMIUM' || tier === 'PRO') { setAccessGranted(true); setLoading(false); return; }
-      setAccessGranted(false); setLoading(false);
-      router.push('/abonnement');
-    } catch { setLoading(false); setHasCheckedAccess(true); }
-  }
-
-  async function fetchSims() {
-    try {
-      setLoading(true);
-      const r = await apiClient.get('/voice-simulation/history');
-      if (r.success && r.data) setSimulations(Array.isArray(r.data) ? r.data : []);
-    } catch { toast.error(t_('Erreur de connexion', 'Connection error')); }
-    finally { setLoading(false); }
-  }
-
-  async function fetchCount() {
-    try {
-      const r = await apiClient.get('/voice-simulation/monthly-count');
-      if (r.success && r.data) setMonthlyCount((r.data as any).monthlyCount || 0);
-    } catch { /* silent */ }
-  }
-
-  async function fetchStudentCount() {
-    try {
-      const r = await apiClient.get('/users/stats/count');
-      if (r.success && r.data) setStudentCount((r.data as any).totalUsers || 2000);
-    } catch { setStudentCount(2000); }
-  }
 
   async function handleStart() {
     if (!accessGranted) return;
@@ -285,7 +256,10 @@ function SimulationPageContent() {
   const latestAnalysis = latestResults?.detailedAnalysis || latestResults;
   const latestLevel = avgScore !== null ? getLevel(avgScore) : null;
 
-  if (loading) return <VoiceSimulationLoader message={t_('Chargement…', 'Loading…')} />;
+  // With SWR we check if we are still verifying access or strictly loading sims
+  const loading = !hasAccessChecked || (accessGranted && simsLoading);
+
+  if (loading && (!simsData || simsData.length === 0)) return <VoiceSimulationLoader message={t_('Chargement…', 'Loading…')} />;
 
   return (
     <div className="min-h-screen bg-white dark:bg-black">
@@ -337,7 +311,7 @@ function SimulationPageContent() {
                 className="bg-[#2ECC71] text-black font-bold hover:bg-[#27AE60] px-8 h-12 text-sm uppercase tracking-wider"
                 style={{ borderRadius: 0 }}
               >
-                {isStarting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowRight className="w-4 h-4 mr-2" />}
+                {isStarting ? <div className="w-4 h-4 mr-2 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <ArrowRight className="w-4 h-4 mr-2" />}
                 {t_(`Démarrer ${selectedExam}`, `Start ${selectedExam}`)}
               </Button>
               <Button
@@ -369,7 +343,7 @@ function SimulationPageContent() {
       <main className="max-w-[1400px] mx-auto px-6 lg:px-12 py-16 space-y-20">
 
         {/* Access alerts ------------------------------------------- */}
-        {!accessGranted && hasCheckedAccess && (
+        {!accessGranted && hasAccessChecked && (
           <div className="flex items-start gap-4 border-l-4 border-[#D71920] bg-red-50 dark:bg-red-900/10 p-5">
             <Crown className="w-5 h-5 text-[#D71920] mt-0.5 flex-shrink-0" />
             <div className="flex-1">
@@ -525,7 +499,7 @@ function SimulationPageContent() {
               className="bg-[#2ECC71] text-black font-black hover:bg-[#27AE60] h-12 px-8 text-sm uppercase tracking-wider flex-shrink-0"
               style={{ borderRadius: 0 }}
             >
-              {isStarting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowRight className="w-4 h-4 mr-2" />}
+              {isStarting ? <div className="w-4 h-4 mr-2 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <ArrowRight className="w-4 h-4 mr-2" />}
               {t_('Démarrer la simulation', 'Start simulation')}
             </Button>
           </div>

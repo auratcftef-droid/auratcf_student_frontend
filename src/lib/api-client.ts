@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { getDeviceId } from './device-id'
+
 
 // Types for API responses
 export interface ApiResponse<T = any> {
@@ -35,9 +37,14 @@ class ApiClient {
 
   constructor() {
     // Get API URL from environment variables (works in both client and server)
-    const apiUrl = typeof window !== 'undefined'
-      ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
-      : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
+    let apiUrl = typeof window !== 'undefined'
+      ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api'
+      : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api'
+
+    // Ensure apiUrl ends with / to prevent axios URL joining issues
+    if (!apiUrl.endsWith('/')) {
+      apiUrl += '/'
+    }
 
     // Warn if using localhost in production
     if (typeof window !== 'undefined' && apiUrl.includes('localhost') && window.location.hostname !== 'localhost') {
@@ -47,6 +54,7 @@ class ApiClient {
     }
 
     console.log('🔧 API Client initialized with baseURL:', apiUrl)
+    console.log('🚪 Connected to API Gateway (Microservices Architecture)')
 
     this.client = axios.create({
       baseURL: apiUrl,
@@ -59,36 +67,23 @@ class ApiClient {
 
     // Load tokens from localStorage on initialization
     if (typeof window !== 'undefined') {
-      // Try different token storage keys in order of preference
-      this.accessToken = localStorage.getItem('access_token') ||
-        localStorage.getItem('tcf_tef_admin_session') ||
-        localStorage.getItem('tcf_tef_session')
-      this.refreshToken = localStorage.getItem('refresh_token')
-
-      // If we found a session, try to parse it
-      if (!this.accessToken) {
-        const adminSession = localStorage.getItem('tcf_tef_admin_session')
-        if (adminSession) {
-          try {
-            const sessionData = JSON.parse(adminSession)
-            this.accessToken = sessionData.accessToken || sessionData.token
-            this.refreshToken = sessionData.refreshToken
-          } catch (e) {
-            console.warn('Failed to parse admin session:', e)
-          }
+      // Use consistent session key
+      const sessionStr = localStorage.getItem('tcf_tef_session')
+      if (sessionStr) {
+        try {
+          const sessionData = JSON.parse(sessionStr)
+          this.accessToken = sessionData.accessToken || sessionData.token
+          this.refreshToken = sessionData.refreshToken
+          console.log('🔑 Student session loaded from localStorage')
+        } catch (e) {
+          console.warn('⚠️ Failed to parse student session:', e)
         }
       }
 
-      // Also check for JWT token in cookies
+      // Fallback to basic keys if needed
       if (!this.accessToken) {
-        const cookies = document.cookie.split(';')
-        for (const cookie of cookies) {
-          const [name, value] = cookie.trim().split('=')
-          if (name === 'auth_token' || name === 'jwt_token') {
-            this.accessToken = value
-            break
-          }
-        }
+        this.accessToken = localStorage.getItem('access_token') || localStorage.getItem('accessToken')
+        this.refreshToken = localStorage.getItem('refresh_token') || localStorage.getItem('refreshToken')
       }
 
       if (this.accessToken) {
@@ -96,21 +91,29 @@ class ApiClient {
       }
     }
 
-    // Request interceptor to add auth token
+    // Request interceptor to add auth token and app section
     this.client.interceptors.request.use(
       (config: any) => {
-        if (this.accessToken && config.headers) {
-          config.headers.Authorization = `Bearer ${this.accessToken}`
+        if (config.headers) {
+          config.headers['X-Device-Id'] = getDeviceId();
+          config.headers['X-Lang'] = typeof window !== 'undefined' ? localStorage.getItem('lang') || 'fr' : 'fr';
+          // Add app section header for backend security validation
+          config.headers['X-App-Section'] = 'student';
+
+          if (this.accessToken) {
+            config.headers.Authorization = `Bearer ${this.accessToken}`
+          }
         }
         return config
       },
       (error: any) => Promise.reject(error)
     )
 
+
     // Response interceptor for token refresh with enhanced retry logic
     this.client.interceptors.response.use(
       (response: any) => {
-        console.log(`✅ API Response: ${response.config.method?.toUpperCase()} ${response.config.url} - Status: ${response.status}`)
+        console.log(` API Response: ${response.config.method?.toUpperCase()} ${response.config.url} - Status: ${response.status}`)
         return response
       },
       async (error: any) => {
@@ -119,7 +122,7 @@ class ApiClient {
         const url = error.config?.url || 'unknown';
         const method = error.config?.method?.toUpperCase() || 'UNKNOWN';
 
-        console.error(`❌ API Error: ${method} ${url} - Status: ${status}`, {
+        console.error(`API Error: ${method} ${url} - Status: ${status}`, {
           message: error.message,
           code: error.code,
           response: error.response?.data,
@@ -143,14 +146,14 @@ class ApiClient {
           originalRequest._retry = true
 
           try {
-            console.log('🔄 Attempting token refresh...')
+            console.log('Attempting token refresh...')
             await this.refreshAccessToken()
 
             // Retry the original request with new token
-            console.log('🔄 Retrying original request...')
+            console.log(' Retrying original request...')
             return this.client(originalRequest)
           } catch (refreshError) {
-            console.error('❌ Token refresh failed')
+            console.error(' Token refresh failed')
             this.clearTokens()
 
             // Clear session storage
@@ -181,7 +184,7 @@ class ApiClient {
               if (!window.location.pathname.includes('/login') &&
                 !window.location.pathname.includes('/connexion') &&
                 !window.location.pathname.includes('/manager')) {
-                console.log('🔒 Session expired, redirecting to:', redirectUrl)
+                console.log(' Session expired, redirecting to:', redirectUrl)
                 setTimeout(() => {
                   window.location.href = redirectUrl
                 }, 100)
@@ -194,22 +197,22 @@ class ApiClient {
 
         // Handle other errors (but suppress 403 for /users endpoints - it's expected for privacy)
         if (error.response?.status >= 500) {
-          console.error('🚨 Server error:', error.response.status, error.response.data)
+          console.error(' Server error:', error.response.status, error.response.data)
         } else if (error.response?.status === 403) {
           // Don't log 403 errors for /users endpoints - it's expected (privacy/access control)
           const url = error.response.config?.url || ''
           if (!url.includes('/users/')) {
-            console.error('🚫 Access forbidden:', error.response.data?.message)
+            console.error(' Access forbidden:', error.response.data?.message)
           }
           // Silently handle 403 for user lookups
         } else if (error.response?.status === 404) {
-          console.error('🔍 Resource not found:', error.response.config?.url)
+          console.error(' Resource not found:', error.response.config?.url)
         }
 
         // Try fallback endpoints for messages and notifications API failures
         if ((error.response?.status === 500 || error.response?.status === 404) &&
           (originalRequest.url?.includes('/messages/') || originalRequest.url?.includes('/notifications/'))) {
-          console.log('🔄 Trying fallback endpoint for API...')
+          console.log(' Trying fallback endpoint for API...')
           let fallbackUrl = originalRequest.url
           if (originalRequest.url?.includes('/messages/')) {
             fallbackUrl = originalRequest.url.replace('/messages/', '/fallback/')
@@ -220,7 +223,7 @@ class ApiClient {
             const fallbackRequest = { ...originalRequest, url: fallbackUrl }
             return this.client(fallbackRequest)
           } catch (fallbackError) {
-            console.error('❌ Fallback endpoint also failed:', fallbackError)
+            console.error(' Fallback endpoint also failed:', fallbackError)
           }
         }
 
@@ -244,6 +247,30 @@ class ApiClient {
     if (typeof window !== 'undefined') {
       localStorage.setItem('access_token', tokens.accessToken)
       localStorage.setItem('refresh_token', tokens.refreshToken)
+      
+      // Update session metadata as well if it exists
+      const userStr = localStorage.getItem('user')
+      if (userStr) {
+        try {
+          const user = JSON.parse(userStr)
+          const sessionKey = user.role === 'ADMIN' ? 'tcf_tef_admin_session' 
+                           : user.role === 'SENIOR_MANAGER' ? 'tcf_tef_senior_manager_session'
+                           : user.role === 'JUNIOR_MANAGER' ? 'tcf_tef_junior_manager_session'
+                           : 'tcf_tef_student_session'
+                           
+          const sessionMetadata = {
+            user,
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+            expiresAt: Date.now() + (15 * 60 * 1000),
+            lastActivity: Date.now()
+          }
+          localStorage.setItem(sessionKey, JSON.stringify(sessionMetadata))
+          localStorage.setItem('tcf_tef_session', JSON.stringify(sessionMetadata))
+        } catch (e) {
+          // Ignore parse errors
+        }
+      }
     }
 
     this.setAuthHeader(tokens.accessToken)
@@ -276,12 +303,12 @@ class ApiClient {
       const responseData = response.data as any
       if (responseData.success && responseData.data.tokens) {
         this.setTokens(responseData.data.tokens)
-        console.log('✅ Token refreshed successfully')
+        console.log(' Token refreshed successfully')
       } else {
         throw new Error(responseData.message || 'Failed to refresh token')
       }
     } catch (error: any) {
-      console.error('❌ Token refresh failed:', error?.message || 'unknown error')
+      console.error(' Token refresh failed:', error?.message || 'unknown error')
 
       // Clear tokens on refresh failure but do NOT force redirect here.
       // Let route guards handle navigation to avoid jarring redirects on refresh/tab switch.
@@ -293,8 +320,9 @@ class ApiClient {
 
   // Generic API methods
   async get<T>(url: string, config?: any): Promise<ApiResponse<T>> {
+    const cleanUrl = url.startsWith('/') ? url.substring(1) : url;
     try {
-      const response = await this.client.get(url, config)
+      const response = await this.client.get(cleanUrl, config)
       return response.data as ApiResponse<T>
     } catch (error: any) {
       const status = error.response?.status || error.code || 'NETWORK_ERROR';
@@ -305,7 +333,7 @@ class ApiClient {
 
       // Only log errors for non-network issues or if it's not the notifications endpoint
       if (!isNetworkError || !isNotificationsEndpoint) {
-        console.error(`❌ GET Error: ${url} - Status: ${status}`, {
+        console.error(` GET Error: ${url} - Status: ${status}`, {
           message: error.message,
           code: error.code,
           response: error.response?.data,
@@ -314,7 +342,7 @@ class ApiClient {
         });
       } else if (isNetworkError && isNotificationsEndpoint) {
         // Silently handle network errors for notifications (backend might be temporarily unavailable)
-        console.debug(`🔇 Notifications API unavailable (network error): ${url}`);
+        console.debug(` Notifications API unavailable (network error): ${url}`);
       }
 
       if (error.response?.data) {
@@ -350,12 +378,13 @@ class ApiClient {
   }
 
   async post<T>(url: string, data?: any, config?: any): Promise<ApiResponse<T>> {
+    const cleanUrl = url.startsWith('/') ? url.substring(1) : url;
     try {
-      const response = await this.client.post(url, data, config)
+      const response = await this.client.post(cleanUrl, data, config)
       return response.data as ApiResponse<T>
     } catch (error: any) {
       const errorData = error.response?.data || {};
-      console.error(`❌ API Error: POST ${url} - Status: ${error.response?.status || error.code || 'UNKNOWN'}`, {
+      console.error(` API Error: POST ${url} - Status: ${error.response?.status || error.code || 'UNKNOWN'}`, {
         url,
         status: error.response?.status,
         code: error.code,
@@ -412,8 +441,9 @@ class ApiClient {
   }
 
   async put<T>(url: string, data?: any, config?: any): Promise<ApiResponse<T>> {
+    const cleanUrl = url.startsWith('/') ? url.substring(1) : url;
     try {
-      const response = await this.client.put(url, data, config)
+      const response = await this.client.put(cleanUrl, data, config)
       return response.data as ApiResponse<T>
     } catch (error: any) {
       console.error('❌ PUT Error:', {
@@ -449,8 +479,9 @@ class ApiClient {
   }
 
   async patch<T>(url: string, data?: any, config?: any): Promise<ApiResponse<T>> {
+    const cleanUrl = url.startsWith('/') ? url.substring(1) : url;
     try {
-      const response = await this.client.patch(url, data, config)
+      const response = await this.client.patch(cleanUrl, data, config)
       return response.data as ApiResponse<T>
     } catch (error: any) {
       console.error('❌ PATCH Error:', {
@@ -486,8 +517,9 @@ class ApiClient {
   }
 
   async delete<T>(url: string, config?: any): Promise<ApiResponse<T>> {
+    const cleanUrl = url.startsWith('/') ? url.substring(1) : url;
     try {
-      const response = await this.client.delete(url, config)
+      const response = await this.client.delete(cleanUrl, config)
       return response.data as ApiResponse<T>
     } catch (error: any) {
       console.error('❌ DELETE Error:', {
@@ -577,6 +609,75 @@ class ApiClient {
 
   async verifyToken(): Promise<ApiResponse<{ user: User; isValid: boolean }>> {
     return this.get<{ user: User; isValid: boolean }>('/auth/verify')
+  }
+
+  // Streaming AI Chat
+  async streamMessage(params: {
+    message: string,
+    chatId?: string,
+    context?: any,
+    onToken: (token: string) => void,
+    onComplete?: (chatId?: string) => void,
+    onError?: (err: any) => void
+  }) {
+    const { message, chatId, context, onToken, onComplete, onError } = params;
+    let finalChatId = chatId;
+    const cleanUrl = 'ai-chat/message/stream';
+    const apiUrl = this.client.defaults.baseURL || '';
+    const fullUrl = apiUrl.endsWith('/') ? `${apiUrl}${cleanUrl}` : `${apiUrl}/${cleanUrl}`;
+
+    try {
+      const response = await fetch(fullUrl, {
+        method: 'POST', // Use POST for streaming to handle large contexts
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.accessToken}`,
+          'X-Device-Id': getDeviceId()
+        },
+        body: JSON.stringify({ message, chatId, context })
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('ReadableStream not supported');
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const dataStr = line.replace('data: ', '').trim();
+            try {
+              const data = JSON.parse(dataStr);
+              if (data.token) {
+                onToken(data.token);
+              }
+              if (data.chatId) {
+                finalChatId = data.chatId;
+              }
+            } catch (e) {
+              console.warn('Failed to parse SSE data:', dataStr);
+            }
+          }
+        }
+      }
+      
+      if (onComplete) onComplete(finalChatId || undefined);
+    } catch (err) {
+      console.error('Streaming error:', err);
+      if (onError) onError(err);
+    }
   }
 
   // Admin methods

@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, X, Download, Minimize, Maximize } from 'lucide-react';
 import { useLang } from '@/components/language-provider';
 
 interface PDFViewerProps {
@@ -109,7 +109,7 @@ export default function PDFViewer({
               onClick={handleDownload}
               title={t('Télécharger', 'Download')}
             >
-              📥
+              <Download className="h-4 w-4" />
             </Button>
           )}
 
@@ -120,7 +120,7 @@ export default function PDFViewer({
             onClick={() => setIsFullscreen(!isFullscreen)}
             title={t('Plein écran', 'Fullscreen')}
           >
-            {isFullscreen ? '⛔' : '⛶'}
+            {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
           </Button>
 
           {/* Close */}

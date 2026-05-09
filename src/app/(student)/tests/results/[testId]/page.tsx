@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { 
@@ -337,8 +338,10 @@ export default function TestResultsPage() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-          <p className="text-gray-600">{t("Chargement des résultats...", "Loading results...")}</p>
+          <div className="flex flex-col items-center justify-center gap-4">
+            <div className="w-10 h-10 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto" />
+            <p className="text-gray-600">{t("Chargement des résultats...", "Loading results...")}</p>
+          </div>
         </div>
       </div>
     )
@@ -785,7 +788,7 @@ export default function TestResultsPage() {
                 {analysisLoading ? (
                   <div className="flex items-center justify-center py-12">
                     <div className="text-center">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
+                      <div className="w-12 h-12 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
                       <p className="text-gray-600">{t("Chargement de l'analyse...", "Loading analysis...")}</p>
                     </div>
                   </div>

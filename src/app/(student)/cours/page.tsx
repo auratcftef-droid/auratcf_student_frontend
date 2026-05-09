@@ -4,6 +4,7 @@ import { useState, useMemo, useCallback, useEffect } from "react"
 import PageShell from "@/components/page-shell"
 import { Progress } from "@/components/ui/progress"
 import { Lock, Play, Star, Users, Clock, BookOpen, Headphones, PenSquare, Puzzle, SpellCheck, Mic, FileText, Search, Bookmark, ChevronLeft, ChevronRight } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLang } from "@/components/language-provider"
 import { type CourseType, type SubscriptionTier, type Course } from "@/components/course-data"
+import { useApi } from "@/hooks/useApi"
 import { apiClient } from "@/lib/api-client"
 import { getCourseImage, getImageAltText } from "@/lib/imageUtils"
 import { toast } from "sonner"
@@ -71,233 +73,138 @@ const getCourseImageByCourseType = (type: CourseType) => {
 export default function CoursesPage() {
   const { lang } = useLang()
   const { user } = useAuth()
+  const router = useRouter()
   const [selectedType, setSelectedType] = useState<CourseType | "all">("all")
   // Get real user subscription tier (convert from backend format: FREE -> free)
   const userTier: SubscriptionTier = user?.subscriptionTier
     ? (user.subscriptionTier.toLowerCase() as SubscriptionTier)
     : "free"
   const [selectedLevel, setSelectedLevel] = useState<string>("all")
-  const [courses, setCourses] = useState<Course[]>([])
-  const [allCourses, setAllCourses] = useState<Course[]>([]) // Store all courses before filtering
-  const [loading, setLoading] = useState(true)
+  const [selectedTier, setSelectedTier] = useState<string>("all")
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null)
   const [loadingCourse, setLoadingCourse] = useState<string | null>(null)
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(1)
-  const [totalCourses, setTotalCourses] = useState(0)
   const itemsPerPage = 12
 
   const t = useCallback((fr: string, en: string) => (lang === "fr" ? fr : en), [lang])
 
   // Handle course selection with loading state
-  const handleCourseSelect = async (course: Course) => {
-    setLoadingCourse(course.id)
-    try {
-      // Simulate loading time for better UX
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      // Redirect to media player page
-      window.location.href = `/cours/${course.id}`
-    } finally {
-      setLoadingCourse(null)
-    }
-  }
+  const handleCourseSelect = useCallback((course: Course) => {
+    router.push(`/cours/${course.id}`)
+  }, [router])
 
-  // Handle search and filtering with backend integration
+  // Reset to first page on search or filter change
   useEffect(() => {
     const timer = setTimeout(() => {
-      setCurrentPage(1) // Reset to first page on new search or filter
+      setCurrentPage(1)
     }, 500)
     return () => clearTimeout(timer)
   }, [searchTerm, selectedType, selectedLevel])
 
-  // Fetch courses from backend
-  useEffect(() => {
-    const fetchCourses = async () => {
-      try {
-        setLoading(true)
+  // Build query string with filters
+  const typeFilter = selectedType !== 'all' ? selectedType.toUpperCase() : ''
+  let levelFilter = ''
+  if (selectedLevel === "beginner") {
+    levelFilter = "A1,A2"
+  } else if (selectedLevel === "intermediate") {
+    levelFilter = "B1,B2"
+  } else if (selectedLevel === "advanced") {
+    levelFilter = "C1,C2"
+  }
+  const tierFilter = selectedLevel === "free" ? "FREE" : ""
 
-        // Build query string with filters
-        const typeFilter = selectedType !== 'all' ? selectedType.toUpperCase() : '';
+  const apiUrl = `/courses?page=${currentPage}&limit=${itemsPerPage}&search=${encodeURIComponent(searchTerm)}&category=${typeFilter}&level=${levelFilter}&tier=${tierFilter}`
 
-        // Map frontend tab values to actual backend levels
-        let levelFilter = '';
-        if (selectedLevel === "free") {
-          // This is handled via the 'tier' filter in backend
-        } else if (selectedLevel === "beginner") {
-          levelFilter = "A1,A2"; // Backend should handle comma separated or we should adjust
-        } else if (selectedLevel === "intermediate") {
-          levelFilter = "B1,B2";
-        } else if (selectedLevel === "advanced") {
-          levelFilter = "C1,C2";
+  // Fetch using SWR
+  const { data: response, isLoading: loading } = useApi(apiUrl, { keepPreviousData: true })
+
+  // Extract pagination
+  const totalPages = response?.pagination?.totalPages || 1
+  const totalCourses = response?.pagination?.total || 0
+
+  // Transform backend data to frontend course format
+  const { courses, allCourses } = useMemo(() => {
+    if (response?.data && Array.isArray(response.data)) {
+      const transformedCourses = response.data.map((course: any) => {
+        const mappedType = mapCategoryToType(course.category)
+        const tierValue = (course.subscriptionTier || 'FREE').toLowerCase() as SubscriptionTier
+        
+        const lessonsData = course.lessons_data || course.lessonsData || []
+        let totalMinutes = 0
+        if (lessonsData && Array.isArray(lessonsData) && lessonsData.length > 0) {
+          totalMinutes = lessonsData.reduce((sum: number, lesson: any) => sum + (lesson.duration || 0), 0)
         }
 
-        const tierFilter = selectedLevel === "free" ? "FREE" : "";
+        const hasVideoContent = lessonsData && lessonsData.some((lesson: any) => lesson.videoUrl)
+        const isPDFContent = course.contentType === 'NOTE' || (!hasVideoContent && lessonsData && lessonsData.some((lesson: any) => lesson.content && !lesson.videoUrl))
 
-        const response = await apiClient.get(
-          `/courses?page=${currentPage}&limit=${itemsPerPage}&search=${encodeURIComponent(searchTerm)}&category=${typeFilter}&level=${levelFilter}&tier=${tierFilter}`
-        )
-
-        // Debug: Log the actual API response
-        console.log('🔍 API Response:', {
-          success: (response as any).success,
-          hasData: !!(response as any).data,
-          dataType: Array.isArray((response as any).data) ? 'array' : typeof (response as any).data,
-          dataLength: Array.isArray((response as any).data) ? (response as any).data.length : 'N/A',
-          fullResponse: response
-        });
-
-        if ((response as any).success && (response as any).data && Array.isArray((response as any).data)) {
-          const coursesData = (response as any).data
-          const pagination = (response as any).pagination
-
-          console.log('✅ Courses received from API:', coursesData.length);
-          console.log('📚 Courses data:', coursesData.map((c: any) => ({
-            id: c.id,
-            title: c.title,
-            requiredTier: c.requiredTier,
-            hasAccess: c.hasAccess,
-            availableSubscriptions: c.availableSubscriptions
-          })));
-
-          // Update pagination state
-          if (pagination) {
-            setTotalPages(pagination.totalPages || 1)
-            setTotalCourses(pagination.total || 0)
+        let courseImage = getCourseImageByCourseType(mappedType)
+        if (hasVideoContent && lessonsData && lessonsData.length > 0) {
+          const firstVideoLesson = lessonsData.find((lesson: any) => lesson.videoUrl)
+          if (firstVideoLesson) {
+             if (course.thumbnail) {
+                courseImage = course.thumbnail;
+             } else if (firstVideoLesson.videoUrl) {
+                const cloudinaryUrl = firstVideoLesson.videoUrl;
+                const publicIdMatch = cloudinaryUrl.match(/\/video\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.]+)?$/);
+                if (publicIdMatch) {
+                   const publicId = publicIdMatch[1];
+                   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'dk5x9flh0';
+                   courseImage = `https://res.cloudinary.com/${cloudName}/video/upload/w_400,h_300,c_fill,g_auto,so_10/${publicId}.jpg`;
+                }
+             }
           }
-
-          // Transform backend data to match frontend Course interface
-          const transformedCourses = coursesData.map((course: any) => {
-            const mappedType = mapCategoryToType(course.category)
-            // Backend returns subscriptionTier in uppercase (FREE, ESSENTIAL, etc)
-            const tierValue = (course.subscriptionTier || 'FREE').toLowerCase() as SubscriptionTier
-
-            // Get lessons_data - check multiple possible locations
-            const lessonsData = course.lessons_data || course.lessonsData || []
-
-            // ALWAYS calculate duration from lessons_data - NEVER use stored course.duration
-            let totalMinutes = 0
-            if (lessonsData && Array.isArray(lessonsData) && lessonsData.length > 0) {
-              // Calculate from lessons_data - sum all lesson durations
-              totalMinutes = lessonsData.reduce((sum: number, lesson: any) => {
-                const lessonDuration = lesson.duration || 0
-                return sum + lessonDuration
-              }, 0)
-            }
-
-            // Debug: Log if duration seems wrong
-            if (course.duration && course.duration > 100 && totalMinutes === 0) {
-              console.warn('⚠️ Course duration mismatch:', {
-                courseId: course.id,
-                title: course.title,
-                storedDuration: course.duration,
-                calculatedDuration: totalMinutes,
-                lessonsCount: lessonsData.length,
-                lessonsData: lessonsData
-              })
-            }
-
-            const hasVideoContent = lessonsData && lessonsData.some((lesson: any) => lesson.videoUrl)
-            const isPDFContent = course.contentType === 'NOTE' || (!hasVideoContent && lessonsData && lessonsData.some((lesson: any) => lesson.content && !lesson.videoUrl))
-
-            // Get video thumbnail from first lesson (YouTube-style)
-            let courseImage = getCourseImageByCourseType(mappedType);
-            if (hasVideoContent && lessonsData && lessonsData.length > 0) {
-              // Find first video lesson with thumbnail or videoUrl
-              const firstVideoLesson = lessonsData.find((lesson: any) => lesson.videoUrl);
-              if (firstVideoLesson) {
-                // Use Cloudinary thumbnail if available (stored in course.thumbnail)
-                if (course.thumbnail) {
-                  courseImage = course.thumbnail;
-                } else if (firstVideoLesson.videoUrl) {
-                  // Generate Cloudinary thumbnail URL from video public_id (YouTube-style)
-                  // Extract public_id from Cloudinary URL
-                  const cloudinaryUrl = firstVideoLesson.videoUrl;
-                  // Cloudinary URL format: https://res.cloudinary.com/cloud_name/video/upload/v1234567/folder/file.mp4
-                  const publicIdMatch = cloudinaryUrl.match(/\/video\/upload\/(?:v\d+\/)?(.+?)(?:\.[^.]+)?$/);
-                  if (publicIdMatch) {
-                    const publicId = publicIdMatch[1];
-                    // Generate thumbnail URL using Cloudinary transformation (like YouTube)
-                    // w_400: width, h_300: height, c_fill: crop fill, g_auto: gravity auto, so_10: start offset 10%
-                    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || 'dk5x9flh0';
-                    courseImage = `https://res.cloudinary.com/${cloudName}/video/upload/w_400,h_300,c_fill,g_auto,so_10/${publicId}.jpg`;
-                  }
-                }
-              }
-            }
-
-            // Get available levels and subscriptions from course (for filtering and access control)
-            const availableLevels = (course as any).availableLevels && Array.isArray((course as any).availableLevels) && (course as any).availableLevels.length > 0
-              ? (course as any).availableLevels
-              : [course.level];
-
-            // Get available subscriptions (convert from backend format: FREE -> free)
-            const availableSubscriptions = (course as any).availableSubscriptions && Array.isArray((course as any).availableSubscriptions) && (course as any).availableSubscriptions.length > 0
-              ? (course as any).availableSubscriptions.map((tier: string) => tier.toLowerCase() as SubscriptionTier)
-              : [tierValue];
-
-            // Get access information from backend
-            const hasAccess = (course as any).hasAccess !== undefined ? (course as any).hasAccess : true;
-            const requiredTierForAccess = (course as any).requiredTierForAccess
-              ? ((course as any).requiredTierForAccess as string).toLowerCase() as SubscriptionTier
-              : tierValue;
-
-            return {
-              id: course.id,
-              title: course.title,
-              titleEn: course.titleEn || course.title,
-              description: course.description,
-              descriptionEn: course.descriptionEn || course.description,
-              level: course.level,
-              availableLevels: availableLevels, // Add for filtering
-              availableSubscriptions: availableSubscriptions, // Add for access control
-              requiredTier: tierValue,
-              requiredTierForAccess: requiredTierForAccess, // Minimum tier needed for access
-              hasAccess: hasAccess, // Whether user can access this course
-              type: mappedType,
-              duration: (() => {
-                if (isPDFContent) {
-                  return 'PDF'
-                }
-                // Return actual calculated duration in minutes (from lessons_data only)
-                return totalMinutes > 0 ? `${totalMinutes} min` : '0 min'
-              })(),
-              lessons: course.lessons || 1,
-              progress: 0,
-              image: courseImage, // Use video thumbnail or fallback
-              authorName: (course.createdBy?.firstName && course.createdBy?.lastName)
-                ? `${course.createdBy.firstName} ${course.createdBy.lastName}`
-                : 'Instructeur',
-              tags: course.tags || [],
-              createdBy: course.createdBy?.role === 'ADMIN' ? 'admin' : 'manager',
-              createdAt: course.createdAt,
-              rating: course.rating || 0,
-              enrolledCount: course.enrolledCount || 0, // Use actual number, not string
-              difficulty: course.level === 'A1' ? 1 : course.level === 'A2' ? 2 : course.level === 'B1' ? 3 : course.level === 'B2' ? 4 : 5,
-              lessonsData: lessonsData
-            }
-          })
-          setCourses(transformedCourses)
-          setAllCourses(transformedCourses) // Store all courses for access check
-        } else {
-          console.error('❌ API response not successful or no content:', response)
-          setCourses([])
         }
-      } catch (error: any) {
-        console.error('❌ Error fetching courses:', error.message)
-        console.error('Error details:', error.response?.data || error)
-        console.error('Full error object:', error)
-        console.error('Error stack:', error.stack)
-        setCourses([])
-      } finally {
-        setLoading(false)
-      }
-    }
 
-    fetchCourses()
-  }, [currentPage, searchTerm, selectedType, selectedLevel])
+        const availableLevels = course.availableLevels && Array.isArray(course.availableLevels) && course.availableLevels.length > 0
+          ? course.availableLevels
+          : [course.level]
+
+        const availableSubscriptions = course.availableSubscriptions && Array.isArray(course.availableSubscriptions) && course.availableSubscriptions.length > 0
+          ? course.availableSubscriptions.map((tier: string) => tier.toLowerCase() as SubscriptionTier)
+          : [tierValue]
+
+        const hasAccess = course.hasAccess !== undefined ? course.hasAccess : true
+        const requiredTierForAccess = course.requiredTierForAccess
+          ? (course.requiredTierForAccess as string).toLowerCase() as SubscriptionTier
+          : tierValue
+
+        return {
+          id: course.id,
+          title: course.title,
+          titleEn: course.titleEn || course.title,
+          description: course.description,
+          descriptionEn: course.descriptionEn || course.description,
+          level: course.level,
+          availableLevels,
+          availableSubscriptions,
+          requiredTier: tierValue,
+          requiredTierForAccess,
+          hasAccess,
+          type: mappedType,
+          duration: isPDFContent ? 'PDF' : (totalMinutes > 0 ? `${totalMinutes} min` : '0 min'),
+          lessons: course.lessons || 1,
+          progress: 0,
+          image: courseImage,
+          authorName: (course.createdBy?.firstName && course.createdBy?.lastName)
+            ? `${course.createdBy.firstName} ${course.createdBy.lastName}`
+            : 'Instructeur',
+          tags: course.tags || [],
+          createdBy: course.createdBy?.role === 'ADMIN' ? 'admin' : 'manager',
+          createdAt: course.createdAt,
+          rating: course.rating || 0,
+          enrolledCount: course.enrolledCount || 0,
+          difficulty: course.level === 'A1' ? 1 : course.level === 'A2' ? 2 : course.level === 'B1' ? 3 : course.level === 'B2' ? 4 : 5,
+          lessonsData: lessonsData
+        }
+      })
+      return { courses: transformedCourses, allCourses: transformedCourses }
+    }
+    return { courses: [], allCourses: [] }
+  }, [response])
 
   // Helper function to get active card styles based on color class
   const getActiveCardStyles = useCallback((colorClass: string) => {
@@ -318,32 +225,34 @@ export default function CoursesPage() {
 
     // Filter by type
     if (selectedType !== "all") {
-      filtered = filtered.filter(course => course.type === selectedType)
+      filtered = filtered.filter((course: Course) => course.type === selectedType)
+    }
+
+    // Filter by tier
+    if (selectedTier !== "all") {
+      filtered = filtered.filter((course: Course) =>
+        course.requiredTier === selectedTier ||
+        (course.availableSubscriptions && (course.availableSubscriptions as any[]).includes(selectedTier))
+      )
     }
 
     // Filter by level - check availableLevels array (new system) or single level (old system)
     if (selectedLevel !== "all") {
-      if (selectedLevel === "free") {
-        // Show if primary tier is free OR if free is in available subscriptions
-        filtered = filtered.filter(course =>
-          course.requiredTier === "free" ||
-          (course.availableSubscriptions && (course.availableSubscriptions as any[]).includes("free"))
-        )
-      } else if (selectedLevel === "beginner") {
+      if (selectedLevel === "beginner") {
         // Check if course has A1 or A2 in availableLevels array
-        filtered = filtered.filter(course => {
+        filtered = filtered.filter((course: Course) => {
           const courseLevels = (course.availableLevels || [course.level]) as string[];
           return courseLevels.some(level => level === "A1" || level === "A2");
         });
       } else if (selectedLevel === "intermediate") {
         // Check if course has B1 or B2 in availableLevels array
-        filtered = filtered.filter(course => {
+        filtered = filtered.filter((course: Course) => {
           const courseLevels = (course.availableLevels || [course.level]) as string[];
           return courseLevels.some(level => level === "B1" || level === "B2");
         });
       } else if (selectedLevel === "advanced") {
         // Check if course has C1 or C2 in availableLevels array
-        filtered = filtered.filter(course => {
+        filtered = filtered.filter((course: Course) => {
           const courseLevels = (course.availableLevels || [course.level]) as string[];
           return courseLevels.some(level => level === "C1" || level === "C2");
         });
@@ -352,10 +261,10 @@ export default function CoursesPage() {
 
     // Filter by search term
     if (searchTerm) {
-      filtered = filtered.filter(course =>
+      filtered = filtered.filter((course: Course) =>
         course.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
         course.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        course.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()))
+        course.tags.some((tag: string) => tag.toLowerCase().includes(searchTerm.toLowerCase()))
       )
     }
 
@@ -413,133 +322,217 @@ export default function CoursesPage() {
     <PageShell>
       <main>
         {/* Enhanced Hero Section */}
-        <section className="relative overflow-hidden py-24 px-4 sm:px-6 lg:px-8 min-h-[70vh]">
-          <div className="absolute inset-0 -z-10">
+        <section className="relative overflow-hidden border-b border-gray-200 transition-all duration-1000">
+          <div className="absolute inset-0 -z-10 bg-gray-100 dark:bg-gray-950 overflow-hidden">
             <Image
               key={heroImages[heroIndex]}
               src={heroImages[heroIndex]}
               alt="Étudiant(e) en train d'apprendre avec un cahier et un ordinateur"
               fill
-              className="object-cover"
+              className="absolute inset-0 w-full h-full object-cover opacity-80 dark:opacity-50"
               priority
             />
+            {/* White overlay to ensure text readability */}
+            <div className="absolute inset-0 bg-white/60 dark:bg-black/60" />
           </div>
-          {/* Overlays: subtle vignette + brand gradient so text remains readable */}
-          <div className="pointer-events-none absolute inset-0 -z-0 bg-gradient-to-b from-black/30 via-black/10 to-transparent" />
-          <div className="pointer-events-none absolute inset-0 -z-0 bg-gradient-to-br from-transparent via-transparent to-purple-800/40" />
 
-          <div className="max-w-7xl mx-auto text-center flex flex-col justify-center min-h-[50vh]">
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold mb-8 text-white">
-              {t("Découvrez l'excellence", "Discover Excellence")}
-            </h1>
-            <p className="text-xl md:text-2xl mb-8 max-w-4xl mx-auto text-white/90 leading-relaxed">
-              {t("Explorez notre collection de cours de français conçus par des experts pour tous les niveaux. Apprenez avec des méthodes modernes et interactives adaptées à votre rythme.", "Explore our collection of French courses designed by experts for all levels. Learn with modern and interactive methods adapted to your pace.")}
-            </p>
+          <div className="container relative mx-auto max-w-screen-2xl px-4 md:px-8 py-8 md:py-12">
+            <div className="grid lg:grid-cols-3 gap-6 items-center">
+              {/* Main Text Card */}
+              <Card className="lg:col-span-2 p-8 border-none shadow-none bg-transparent">
+                <div className="space-y-6">
+                  <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white tracking-tight">
+                    {t("Découvrez l'excellence", "Discover Excellence")}
+                  </h1>
+                  <p className="text-gray-700 dark:text-gray-300 mt-4 text-lg md:text-xl leading-relaxed max-w-3xl">
+                    {t(
+                      "Explorez notre collection de cours de français conçus par des experts pour tous les niveaux. Apprenez avec des méthodes modernes et interactives adaptées à votre rythme.",
+                      "Explore our collection of French courses designed by experts for all levels. Learn with modern and interactive methods adapted to your pace."
+                    )}
+                  </p>
+                </div>
+              </Card>
 
-            {/* Stats or Features */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-12 max-w-4xl mx-auto">
-              <div className="text-center">
-                <div className="text-3xl font-bold text-white mb-2">500+</div>
-                <div className="text-sm text-white/80">{t("Cours disponibles", "Available courses")}</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl font-bold text-white mb-2">50k+</div>
-                <div className="text-sm text-white/80">{t("Étudiants actifs", "Active students")}</div>
-              </div>
-              <div className="text-center">
-                <div className="text-3xl font-bold text-white mb-2">4.8★</div>
-                <div className="text-sm text-white/80">{t("Note moyenne", "Average rating")}</div>
-              </div>
+              {/* Stats Card */}
+              <Card className="p-6 bg-card border-gray-100 dark:border-gray-800 shadow-sm flex flex-col justify-center h-full">
+                <div className="space-y-6">
+                  <div className="flex flex-col gap-2 border-b border-gray-200 dark:border-gray-800 pb-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+                        {t("Cours disponibles", "Available courses")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {loading ? (
+                          <span className="text-xl font-bold text-gray-400 dark:text-gray-500 animate-pulse">...</span>
+                        ) : (
+                          <span className="text-xl font-bold text-[#2ECC71] dark:text-[#2ECC71]">{allCourses.length}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 border-b border-gray-200 dark:border-gray-800 pb-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+                        {t("Étudiants actifs", "Active students")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {loading ? (
+                          <span className="text-xl font-bold text-gray-400 dark:text-gray-500 animate-pulse">...</span>
+                        ) : (
+                          <span className="text-xl font-bold text-[#2ECC71] dark:text-[#2ECC71]">
+                            {allCourses.reduce((sum: number, course: any) => sum + (course.enrolledCount || 0), 0)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+                        {t("Note moyenne", "Average rating")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {loading ? (
+                          <span className="text-xl font-bold text-gray-400 dark:text-gray-500 animate-pulse">...</span>
+                        ) : (
+                          <span className="text-xl font-bold text-[#2ECC71] dark:text-[#2ECC71]">
+                            {(
+                              allCourses.reduce((sum: number, course: any) => sum + (course.rating || 4.8), 0) / Math.max(1, allCourses.length)
+                            ).toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Card>
             </div>
           </div>
         </section>
 
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-10">
 
-          {/* Search Bar */}
+          {/* Search and Filters Section */}
           <section className="mb-8">
-            <div className="relative max-w-md mx-auto">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input
-                type="text"
-                placeholder={t("Rechercher des cours...", "Search courses...")}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 pr-4 py-2 w-full"
-              />
+            <div className="flex flex-col md:flex-row gap-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                  className="pl-10 h-12 bg-card border-gray-200 dark:border-gray-800 text-foreground text-lg focus:ring-emerald-500 rounded-none shadow-sm"
+                  placeholder={t("Rechercher un cours...", "Search for a course...")}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
             </div>
           </section>
 
-          {/* Loading State */}
-          {loading && (
-            <div className="text-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground">{t("Chargement des cours...", "Loading courses...")}</p>
-            </div>
-          )}
-
           {/* Course Type Explorer */}
-          {!loading && (
-            <section className="mb-10">
-              <h2 className="text-xl font-semibold font-[var(--font-poppins)] mb-4 text-foreground">
-                {t("Explorer par domaine", "Explore by domain")}
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4">
-                {courseTypes.map(({ key, labelFr, labelEn, colorClass }) => {
-                  const Icon = courseTypeIcons[key]
-                  const color = courseTypeColors[key]
-                  const isActive = selectedType === key
+          <section className="mb-10">
+            <h2 className="text-xl font-semibold font-[var(--font-poppins)] mb-4 text-foreground">
+              {t("Explorer par domaine", "Explore by domain")}
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4">
+              {courseTypes.map(({ key, labelFr, labelEn, colorClass }) => {
+                const Icon = courseTypeIcons[key]
+                const color = courseTypeColors[key]
+                const isActive = selectedType === key
 
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => setSelectedType(key)}
-                      className={`group relative p-4 border transition-all duration-200 hover:shadow-md ${isActive
-                        ? getActiveCardStyles(colorClass)
-                        : "border-gray-200 dark:border-gray-700 bg-card hover:bg-accent"
-                        }`}
-                    >
-                      <div className="flex flex-col items-center text-center space-y-2">
-                        <Icon
-                          className="h-6 w-6 transition-transform duration-200 group-hover:scale-110"
-                          style={{ color }}
-                        />
-                        <div className="text-xs font-medium text-foreground">
-                          {lang === "fr" ? labelFr : labelEn}
-                        </div>
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setSelectedType(key)}
+                    className={`group relative p-4 border transition-all duration-200 hover:shadow-md ${isActive
+                      ? getActiveCardStyles(colorClass)
+                      : "border-gray-200 dark:border-gray-700 bg-card hover:bg-accent"
+                      }`}
+                  >
+                    <div className="flex flex-col items-center text-center space-y-2">
+                      <Icon
+                        className="h-6 w-6 transition-transform duration-200 group-hover:scale-110"
+                        style={{ color }}
+                      />
+                      <div className="text-xs font-medium text-foreground">
+                        {lang === "fr" ? labelFr : labelEn}
                       </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
-          )}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
 
           {/* Course Content */}
-          {!loading && (
-            <section>
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold font-[var(--font-poppins)] text-foreground">
-                  {selectedType === "all"
-                    ? t("Tous les cours", "All Courses")
-                    : t(
-                      `Cours de ${courseTypes.find((t) => t.key === selectedType)?.labelFr}`,
-                      `${courseTypes.find((t) => t.key === selectedType)?.labelEn} Courses`,
-                    )
-                  }
-                </h2>
-                <div className="text-sm text-muted-foreground">
-                  {filteredCourses.length} {t("cours disponibles", "courses available")}
+          <section>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold font-[var(--font-poppins)] text-foreground">
+                {selectedType === "all"
+                  ? t("Tous les cours", "All Courses")
+                  : t(
+                    `Cours de ${courseTypes.find((t) => t.key === selectedType)?.labelFr}`,
+                    `${courseTypes.find((t) => t.key === selectedType)?.labelEn} Courses`,
+                  )
+                }
+              </h2>
+              <div className="text-sm text-muted-foreground">
+                {loading ? (
+                  <span className="flex items-center gap-2">
+                    <div className="w-3 h-3 border-2 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
+                    {t("Chargement...", "Loading...")}
+                  </span>
+                ) : (
+                  `${filteredCourses.length} ${t("cours disponibles", "courses available")}`
+                )}
+              </div>
+            </div>
+
+        {/* Cours par abonnement */}
+        <section className="mb-12 mt-10">
+          <h2 className="text-xl font-semibold font-[var(--font-poppins)] mb-6 text-foreground">
+            {t("Cours par abonnement", "Courses by subscription")}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { key: "free", labelFr: "Tout gratuit", labelEn: "All Free", color: "#2ECC71" },
+              { key: "essential", labelFr: "Essentiel", labelEn: "Essential", color: "#007BFF" },
+              { key: "premium", labelFr: "Premium", labelEn: "Premium", color: "#F39C12" },
+              { key: "pro", labelFr: "Pro", labelEn: "Pro", color: "#8E44AD" },
+            ].map(({ key, labelFr, labelEn, color }) => (
+              <div
+                key={key}
+                className={`group relative rounded-xl border bg-card p-6 hover:shadow-xl transition-all duration-300 cursor-pointer hover:-translate-y-1 ${
+                  selectedTier === key ? "ring-2 ring-primary ring-offset-2" : ""
+                }`}
+                onClick={() => setSelectedTier(selectedTier === key ? "all" : key)}
+              >
+                <div className="absolute left-0 top-0 h-2 w-full rounded-t-xl" style={{ backgroundColor: color }} />
+                <div className="flex items-center gap-3 mb-3">
+                    <BookOpen className="h-6 w-6" style={{ color }} />
+                  <span className="font-semibold text-base text-foreground">{lang === "fr" ? labelFr : labelEn}</span>
+                </div>
+                <div className="text-sm text-muted-foreground mb-4">
+                  <span className="text-lg font-semibold text-foreground">{allCourses.filter((course: Course) => {
+                    const tierHierarchy = { "FREE": 0, "ESSENTIAL": 1, "PREMIUM": 2, "PRO": 3 }
+                    const keyTierLevel = tierHierarchy[key.toUpperCase() as keyof typeof tierHierarchy] || 0
+                    const courseTierLevel = tierHierarchy[(course.requiredTier || "FREE").toUpperCase() as keyof typeof tierHierarchy] || 0
+                    
+                    const hasSub = course.availableSubscriptions && (course.availableSubscriptions as any[]).includes(key)
+                    
+                    return courseTierLevel <= keyTierLevel || hasSub
+                  }).length}</span> {t("cours disponibles", "available courses")}
                 </div>
               </div>
+            ))
+            }
+          </div>
+        </section>
 
               <Tabs value={selectedLevel} onValueChange={setSelectedLevel} className="w-full">
-                <TabsList className="grid w-full grid-cols-5 bg-muted">
+                <TabsList className="grid w-full grid-cols-4 bg-muted">
                   <TabsTrigger value="all" className="text-foreground">
-                    {t("Tous", "All")}
-                  </TabsTrigger>
-                  <TabsTrigger value="free" className="text-foreground">
-                    {t("Gratuit", "Free")}
+                    {t("Tous les niveaux", "All Levels")}
                   </TabsTrigger>
                   <TabsTrigger value="beginner" className="text-foreground">
                     A1-A2
@@ -553,10 +546,6 @@ export default function CoursesPage() {
                 </TabsList>
 
                 <TabsContent value="all" className="mt-6">
-                  <CourseGrid courses={filteredCourses} allCourses={allCourses} userTier={userTier} onCourseSelect={handleCourseSelect} loadingCourse={loadingCourse} loading={loading} />
-                </TabsContent>
-
-                <TabsContent value="free" className="mt-6">
                   <CourseGrid courses={filteredCourses} allCourses={allCourses} userTier={userTier} onCourseSelect={handleCourseSelect} loadingCourse={loadingCourse} loading={loading} />
                 </TabsContent>
 
@@ -598,7 +587,7 @@ export default function CoursesPage() {
                 t={t}
               />
             </section>
-          )}
+
 
           {/* Media Player for Selected Course */}
           {selectedCourse && (
@@ -901,6 +890,24 @@ function CourseGrid({ courses, allCourses, userTier, onCourseSelect, loadingCour
     )
   }
 
+  if (loading && courses.length === 0) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="border border-gray-200/50 dark:border-white/5 bg-card overflow-hidden animate-pulse">
+            <div className="aspect-video bg-muted" />
+            <div className="p-5">
+              <div className="h-4 bg-muted rounded w-1/3 mb-4" />
+              <div className="h-6 bg-muted rounded w-3/4 mb-2" />
+              <div className="h-4 bg-muted rounded w-full mb-2" />
+              <div className="h-4 bg-muted rounded w-2/3" />
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {courses.map((course) => {
@@ -1024,12 +1031,12 @@ function CourseGrid({ courses, allCourses, userTier, onCourseSelect, loadingCour
               >
                 {loadingCourse === course.id ? (
                   <>
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-600/20 border-t-emerald-600" />
                     {t("Chargement...", "Loading...")}
                   </>
                 ) : enrolling === course.id ? (
                   <>
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-600/20 border-t-emerald-600" />
                     {t("Inscription...", "Enrolling...")}
                   </>
                 ) : hasAccess ? (

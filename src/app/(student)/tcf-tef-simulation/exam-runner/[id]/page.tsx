@@ -368,7 +368,7 @@ export default function ExamRunnerPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-muted-foreground">{t("Chargement de l'examen...", "Loading exam...")}</p>
         </div>
       </div>
@@ -757,7 +757,7 @@ export default function ExamRunnerPage() {
                 >
                   {isSubmitting ? (
                     <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin mr-2"></div>
                       {t("Soumission...", "Submitting...")}
                     </>
                   ) : (

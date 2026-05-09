@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react"
 import dynamic from "next/dynamic"
+import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -596,7 +597,7 @@ export default function TakeTestPage() {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
+          <div className="w-12 h-12 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
           <p>{t("Chargement du test...", "Loading test...")}</p>
         </div>
       </div>

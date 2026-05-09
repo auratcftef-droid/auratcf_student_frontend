@@ -123,62 +123,59 @@ export default function AIChatAssistant() {
       timestamp: new Date(),
     }
 
+    // Optimistic UI: Add user message immediately
     const updatedMessages = [...messages, userMessage]
     setMessages(updatedMessages)
     setInput("")
     setIsLoading(true)
 
+    // Placeholder for AI response
+    const aiMessageId = (Date.now() + 1).toString()
+    let currentAiContent = ""
+    
+    setMessages(prev => [...prev, {
+      id: aiMessageId,
+      role: 'assistant',
+      content: "",
+      timestamp: new Date(),
+      isTyping: true
+    }])
+
     try {
-      const response = await apiClient.post('/ai-chat/message', {
-        message: input,
+      await apiClient.streamMessage({
+        message: userMessage.content,
         chatId: currentSession?.id,
         context: {
           userLevel: user?.subscriptionTier || 'BASIC',
           language: lang,
           previousMessages: messages.slice(-5)
+        },
+        onToken: (token) => {
+          currentAiContent += token
+          setMessages(prev => prev.map(msg => 
+            msg.id === aiMessageId ? { ...msg, content: currentAiContent } : msg
+          ))
+        },
+        onComplete: () => {
+          setIsLoading(false)
+          setMessages(prev => prev.map(msg => 
+            msg.id === aiMessageId ? { ...msg, isTyping: false } : msg
+          ))
+          // Refresh sessions to get new title if it was a new chat
+          loadChatSessions()
+        },
+        onError: (err) => {
+          console.error('Error in stream:', err)
+          setIsLoading(false)
+          setMessages(prev => prev.map(msg => 
+            msg.id === aiMessageId 
+              ? { ...msg, content: lang === "fr" ? "Erreur de connexion." : "Connection error.", isTyping: false } 
+              : msg
+          ))
         }
       })
-
-      if (response.success && response.data) {
-        const data = response.data as any
-        const aiMessage: ChatMessage = {
-          id: (Date.now() + 1).toString(),
-          role: 'assistant',
-          content: data.message,
-          timestamp: new Date(),
-          sources: data.sources,
-          confidence: data.confidence
-        }
-
-        const finalMessages = [...updatedMessages, aiMessage]
-        setMessages(finalMessages)
-
-        // Update current session
-        if (currentSession) {
-          const updatedSession = {
-            ...currentSession,
-            messages: finalMessages,
-            updatedAt: new Date(),
-            title: currentSession.title === (lang === "fr" ? "Nouvelle conversation" : "New conversation") 
-              ? input.slice(0, 30) + (input.length > 30 ? "..." : "")
-              : currentSession.title
-          }
-          setCurrentSession(updatedSession)
-          setSessions(prev => prev.map(s => s.id === currentSession.id ? updatedSession : s))
-        }
-      }
     } catch (error) {
       console.error('Error sending message:', error)
-      const errorMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: lang === "fr" 
-          ? "Désolé, une erreur s'est produite. Veuillez réessayer."
-          : "Sorry, an error occurred. Please try again.",
-        timestamp: new Date(),
-      }
-      setMessages(prev => [...prev, errorMessage])
-    } finally {
       setIsLoading(false)
     }
   }

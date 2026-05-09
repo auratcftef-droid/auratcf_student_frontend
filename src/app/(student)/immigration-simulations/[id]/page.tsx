@@ -12,7 +12,6 @@ import {
   PhoneOff,
   Video,
   VideoOff,
-  Loader2,
   AlertCircle,
   Wifi,
   Subtitles,
@@ -1437,7 +1436,7 @@ function ImmigrationSimulationRoomContent() {
             >
               {isConnecting ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <div className="h-5 w-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
                   Connexion...
                 </>
               ) : (

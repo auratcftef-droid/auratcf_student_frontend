@@ -19,7 +19,8 @@ interface TestResult {
   id: string;
   testId: string;
   testTitle: string;
-  testType: string;
+  testTitleEn: string;
+  type: string;
   level: string;
   category: string;
   score: number;
@@ -27,10 +28,20 @@ interface TestResult {
   percentage: number;
   status: string;
   startedAt: string;
-  completedAt?: string;
+  completedAt: string;
   duration: number;
   correctAnswers: number;
   totalQuestions: number;
+  sections: Array<{
+    name: string;
+    nameEn: string;
+    score: number;
+    maxScore: number;
+  }>;
+  hasAIFeedback: boolean;
+  feedback: string;
+  feedbackEn: string;
+  requiredTier: "free" | "essential" | "premium" | "pro";
 }
 
 const testTypeColors = {
@@ -332,8 +343,10 @@ export default function TestResultsPage() {
         {/* Grouped Results */}
         {loading ? (
           <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">{t("Chargement des résultats...", "Loading results...")}</p>
+            <div className="flex flex-col items-center justify-center gap-4">
+              <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto" />
+              <p className="text-muted-foreground">{t("Chargement des résultats...", "Loading results...")}</p>
+            </div>
           </div>
         ) : testResults.length > 0 ? (
           <div className="space-y-12">

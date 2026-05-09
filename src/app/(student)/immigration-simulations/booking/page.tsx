@@ -70,9 +70,10 @@ interface ImmigrationSimulation {
   scheduledDate: string | null;
   country: string;
   immigrationType: string;
+  displayImmigrationType?: string;
   voicePreference: string;
   questionsData?: any;
-  status: 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
+  status: 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'IN_PROGRESS';
   overallScore?: number;
   finalScore?: number | null;
   feedback?: string;
@@ -866,8 +867,8 @@ function QuestionsPageContent() {
 
   if (loading && bookings.length === 0) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-[#2ECC71]"></div>
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
+        <div className="w-12 h-12 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
       </div>
     );
   }
@@ -1238,7 +1239,7 @@ function QuestionsPageContent() {
                 <div className="grid gap-3 max-h-[420px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-[#2ECC71]/30 scrollbar-track-transparent">
               {loadingVoices ? (
                 <div className="text-center py-8">
-                      <div className="w-8 h-8 border-2 border-[#2ECC71] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                      <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-2" />
                       <p className="text-sm text-muted-foreground">{t_("Chargement des voix...", "Loading voices...")}</p>
                 </div>
                   ) : (
@@ -1319,7 +1320,7 @@ function QuestionsPageContent() {
                             title={t_("Aperçu de la voix", "Preview voice")}
                           >
                             {loadingPreview.has(voice.id) ? (
-                              <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                              <div className="w-5 h-5 border-2 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
                             ) : playingVoice === voice.id ? (
                               <Pause className="w-5 h-5" />
                             ) : (
@@ -1359,7 +1360,7 @@ function QuestionsPageContent() {
                 
                 {loadingVoices ? (
                   <div className="text-center py-8">
-                    <div className="w-8 h-8 border-2 border-[#2ECC71] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                    <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-2" />
                     <p className="text-sm text-muted-foreground">{t_("Chargement des voix...", "Loading voices...")}</p>
                   </div>
                 ) : (
@@ -1409,7 +1410,7 @@ function QuestionsPageContent() {
                             title={t_("Aperçu de la voix", "Preview voice")}
                           >
                             {loadingPreview.has(voice.id) ? (
-                              <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                              <div className="w-5 h-5 border-2 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
                             ) : playingVoice === voice.id ? (
                               <Pause className="w-5 h-5" />
                             ) : (
@@ -1533,7 +1534,7 @@ function QuestionsPageContent() {
           <div className="flex flex-col gap-4">
             {loading ? (
               <div className="text-center py-12">
-                <div className="w-8 h-8 border-2 border-[#2ECC71] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-2" />
                 <p className="text-sm text-muted-foreground">{t_("Chargement...", "Loading...")}</p>
               </div>
             ) : bookings.length === 0 ? (

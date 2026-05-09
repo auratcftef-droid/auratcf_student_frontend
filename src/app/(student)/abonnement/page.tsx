@@ -5,7 +5,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import PageShell from "@/components/page-shell"
-import { CheckCircle2, Crown, Shield, Sparkles, Loader2, AlertCircle, X } from "lucide-react"
+import { CheckCircle2, Crown, Shield, Sparkles, AlertCircle, X, Wallet } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -76,10 +76,8 @@ export default function SubscriptionPage() {
                 maxTcfTefSims: plan.maxTcfTefSims,
                 maxTests: plan.maxTests,
                 maxLiveSessions: plan.maxLiveSessions,
-                icon: plan.id === 'essential' || plan.tier === 'ESSENTIAL' ? <Shield className="h-6 w-6" /> :
-                  plan.id === 'premium' || plan.tier === 'PREMIUM' ? <Crown className="h-6 w-6" /> :
-                    plan.id === 'pro' || plan.tier === 'PRO' ? <Sparkles className="h-6 w-6" /> :
-                      <Shield className="h-6 w-6" />,
+                eligibleLevels: plan.eligibleLevels || [],
+                icon: <Wallet className="h-6 w-6" />,
                 popular: plan.isPopular || false
               };
             })
@@ -208,7 +206,7 @@ export default function SubscriptionPage() {
   const staticPlans = [
     {
       id: "essential" as PlanType,
-      icon: <Shield className="h-6 w-6" />,
+      icon: <Wallet className="h-6 w-6" />,
       title: t("Essentiel", "Essential"),
       description: t("Base pour démarrer", "Basics to get started"),
       monthlyPrice: 4500,
@@ -225,7 +223,7 @@ export default function SubscriptionPage() {
     },
     {
       id: "premium" as PlanType,
-      icon: <Crown className="h-6 w-6" />,
+      icon: <Wallet className="h-6 w-6" />,
       title: "Premium",
       description: t("Tout inclus pour réussir", "All‑inclusive for success"),
       monthlyPrice: 9500,
@@ -244,7 +242,7 @@ export default function SubscriptionPage() {
     },
     {
       id: "pro+" as PlanType,
-      icon: <Sparkles className="h-6 w-6" />,
+      icon: <Wallet className="h-6 w-6" />,
       title: t("Pro+", "Pro+"),
       description: t("Pour objectifs intensifs", "For intensive goals"),
       monthlyPrice: 14500,
@@ -379,6 +377,7 @@ export default function SubscriptionPage() {
                 price={price}
                 period={period}
                 features={plan.features || []}
+                eligibleLevels={plan.eligibleLevels || []}
                 highlight={plan.popular || false}
                 selected={isSelected}
                 hovered={isHovered}
@@ -558,6 +557,7 @@ function PlanCard({
   price,
   period,
   features,
+  eligibleLevels,
   highlight,
   selected,
   hovered,
@@ -573,6 +573,7 @@ function PlanCard({
   price: number
   period: Period
   features: string[]
+  eligibleLevels?: string[]
   highlight?: boolean
   selected?: boolean
   hovered?: boolean
@@ -626,6 +627,16 @@ function PlanCard({
           <Badge className="bg-[#2ECC71] text-black w-fit" variant="default">
             1‑day free trial
           </Badge>
+        )}
+
+        {eligibleLevels && eligibleLevels.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-2">
+            {eligibleLevels.map((lvl) => (
+              <Badge key={lvl} variant="outline" className="text-[10px] px-1 py-0 border-primary/20 text-primary">
+                {lvl}
+              </Badge>
+            ))}
+          </div>
         )}
 
         <ul className="space-y-2 text-sm">

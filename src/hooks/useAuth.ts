@@ -79,10 +79,13 @@ export function useAuth() {
       if (response.success && response.data) {
         const { user: userData, tokens } = response.data as any
         
-        // Store tokens
+        // Store tokens using consistent keys
         if (typeof window !== 'undefined') {
-          localStorage.setItem('access_token', tokens.accessToken)
-          localStorage.setItem('refresh_token', tokens.refreshToken)
+          localStorage.setItem('access_token', tokens.accessToken || tokens.access_token)
+          localStorage.setItem('refresh_token', tokens.refreshToken || tokens.refresh_token)
+          // Maintain legacy keys for compatibility
+          localStorage.setItem('accessToken', tokens.accessToken || tokens.access_token)
+          localStorage.setItem('refreshToken', tokens.refreshToken || tokens.refresh_token)
         }
         
         setUser(userData)
@@ -130,6 +133,9 @@ export function useAuth() {
         // Clear all auth-related data
         localStorage.removeItem('accessToken')
         localStorage.removeItem('refreshToken')
+        localStorage.removeItem('access_token')
+        localStorage.removeItem('refresh_token')
+        localStorage.removeItem('user')
         localStorage.removeItem('userRole')
         localStorage.removeItem('managerRole')
         
@@ -162,8 +168,10 @@ export function useAuth() {
         
         // Store tokens
         if (typeof window !== 'undefined') {
-          localStorage.setItem('accessToken', tokens.accessToken)
-          localStorage.setItem('refreshToken', tokens.refreshToken)
+          localStorage.setItem('access_token', tokens.accessToken || tokens.access_token)
+          localStorage.setItem('refresh_token', tokens.refreshToken || tokens.refresh_token)
+          localStorage.setItem('accessToken', tokens.accessToken || tokens.access_token)
+          localStorage.setItem('refreshToken', tokens.refreshToken || tokens.refresh_token)
         }
         
         setUser(newUser)

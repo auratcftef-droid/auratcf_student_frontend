@@ -31,7 +31,6 @@ import {
   Users,
   ArrowLeft,
   Send,
-  Loader2,
   Sparkles,
   Lightbulb,
   Bookmark,
@@ -325,10 +324,21 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
               return;
             }
 
-            console.log('✅ Transcription received via Pusher!');
-            setTranscription(completedTranscription);
-            setTranscriptionSegments(parseTranscriptionWithTimestamps(completedTranscription));
-            setIsTranscriptionLoading(false);
+            if (completedTranscription === 'READY_TO_FETCH') {
+              console.log('🔄 Transcription is ready! Re-fetching from backend...');
+              // Unsubscribe to avoid loop
+              if (currentTranscriptionChannel.current) {
+                try { currentTranscriptionChannel.current.unbind_all(); } catch(e){}
+                currentTranscriptionChannel.current = null;
+              }
+              // Fetch the actual text
+              fetchTranscription(videoUrl, lessonId);
+            } else {
+              console.log('✅ Transcription text received directly via Pusher!');
+              setTranscription(completedTranscription);
+              setTranscriptionSegments(parseTranscriptionWithTimestamps(completedTranscription));
+              setIsTranscriptionLoading(false);
+            }
           }, lessonId);
 
           return;
@@ -573,7 +583,36 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
       try {
         const suggestions: any[] = []
 
-        // Only get similar courses (NOT lessons from current course - those are in the playlist)
+        // 1. Add subsequent lessons from the CURRENT course FIRST
+        if (course.lessonsData && course.lessonsData.length > 0) {
+          const currentIndex = course.lessonsData.findIndex((l: any) => l.id === currentLesson.id)
+          if (currentIndex !== -1) {
+            const subsequentLessons = course.lessonsData.slice(currentIndex + 1)
+            subsequentLessons.forEach((l: any) => {
+              if (l.videoUrl) {
+                // Generate Video Thumbnail from Cloudinary if it's an mp4
+                let videoThumb = l.thumbnail || course.image;
+                if (!l.thumbnail && l.videoUrl.includes('res.cloudinary.com') && l.videoUrl.endsWith('.mp4')) {
+                  // Important: adding /so_0/ grabs the very first frame of the video
+                  videoThumb = l.videoUrl.replace('/upload/', '/upload/so_0/').replace('.mp4', '.jpg');
+                }
+                
+                suggestions.push({
+                  id: l.id,
+                  title: l.title,
+                  description: l.description || course.description || '',
+                  thumbnail: videoThumb || 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&h=450&fit=crop&q=80',
+                  duration: l.duration || 0,
+                  courseTitle: course.title,
+                  courseId: course.id,
+                  type: 'lesson'
+                });
+              }
+            });
+          }
+        }
+
+        // 2. Fill the rest with similar courses
         try {
           // Map course level and category to backend format
           const mapCategoryToBackend = (category: string): string => {
@@ -592,8 +631,14 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
           };
 
           const backendCategory = mapCategoryToBackend(course.type || 'grammar');
-          const similarCoursesResponse = await apiClient.get(`/courses?level=${course.level || 'A1'}&category=${backendCategory}&limit=6`)
-          const similarCourses = (similarCoursesResponse as any).data?.courses || (similarCoursesResponse as any).data || []
+          let similarCoursesResponse = await apiClient.get(`/courses?level=${course.level || 'A1'}&category=${backendCategory}&limit=6`)
+          let similarCourses = (similarCoursesResponse as any).data?.courses || (similarCoursesResponse as any).data || []
+
+          // Fallback: If no other courses matched the strict criteria, just fetch any courses
+          if (!similarCourses || similarCourses.filter((c: any) => c.id !== course.id).length === 0) {
+            similarCoursesResponse = await apiClient.get(`/courses?limit=10`)
+            similarCourses = (similarCoursesResponse as any).data?.courses || (similarCoursesResponse as any).data || []
+          }
 
           similarCourses
             .filter((c: any) => c.id !== course.id)
@@ -601,12 +646,18 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
             .forEach((c: any) => {
               // Get first lesson with video from each course
               const firstVideoLesson = c.lessons_data?.find((l: any) => l.videoUrl)
-              if (firstVideoLesson) {
+              if (firstVideoLesson && suggestions.length < 6) {
+                // Generate Video Thumbnail from Cloudinary if it's an mp4
+                let videoThumb = firstVideoLesson.thumbnail || c.image || c.thumbnail;
+                if (!firstVideoLesson.thumbnail && firstVideoLesson.videoUrl.includes('res.cloudinary.com') && firstVideoLesson.videoUrl.endsWith('.mp4')) {
+                  videoThumb = firstVideoLesson.videoUrl.replace('/upload/', '/upload/so_0/').replace('.mp4', '.jpg');
+                }
+
                 suggestions.push({
                   id: firstVideoLesson.id,
                   title: firstVideoLesson.title,
                   description: firstVideoLesson.description || c.description || '',
-                  thumbnail: c.image || c.thumbnail || 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&h=450&fit=crop&q=80',
+                  thumbnail: videoThumb || 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&h=450&fit=crop&q=80',
                   duration: firstVideoLesson.duration || c.duration || 0,
                   courseTitle: c.title,
                   courseId: c.id,
@@ -1251,8 +1302,10 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-          <p className="text-muted-foreground">{t("Chargement du cours...", "Loading course...")}</p>
+          <div className="flex flex-col items-center justify-center gap-4">
+            <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto" />
+            <p className="text-muted-foreground">{t("Chargement du cours...", "Loading course...")}</p>
+          </div>
         </div>
       </div>
     )
@@ -1719,7 +1772,7 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
                         {videoLoading && (
                           <div className="absolute inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm">
                             <div className="text-center">
-                              <Loader2 className="h-12 w-12 animate-spin text-white mx-auto mb-4" />
+                              <div className="w-12 h-12 border-4 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-4" />
                               <p className="text-white text-sm">{t("Chargement de la vidéo...", "Loading video...")}</p>
                             </div>
                           </div>
@@ -1886,7 +1939,7 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
 
                     {isAiLoading && (
                       <div className="flex items-center justify-center py-6">
-                        <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+                        <div className="h-5 w-5 border-2 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
                       </div>
                     )}
 
@@ -2025,7 +2078,7 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
                   ) : isTranscriptionLoading ? (
                     <div className="text-center py-12">
                       <div className="inline-flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <div className="w-4 h-4 border-2 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
                         <span className="text-sm">{t("Transcription en cours de génération...", "Transcription is being generated...")}</span>
                       </div>
                       <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
@@ -2092,7 +2145,7 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
                       className="flex gap-3 p-3 rounded-xl glassmorphism hover:bg-white/10 dark:hover:bg-gray-800/50 cursor-pointer transition-all group"
                     >
                       {/* Thumbnail */}
-                      <div className="relative flex-shrink-0 w-40 h-24 rounded-lg overflow-hidden bg-gray-800">
+                      <div className="relative flex-shrink-0 w-40 h-24 rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-800">
                         <img
                           src={video.thumbnail}
                           alt={video.title}
@@ -2101,11 +2154,14 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
                             (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&h=450&fit=crop&q=80'
                           }}
                         />
-                        <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-all flex items-center justify-center">
-                          <Play className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                        {/* Play button overlay without aggressive dark background */}
+                        <div className="absolute inset-0 transition-all flex items-center justify-center">
+                          <div className="bg-black/60 rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Play className="h-4 w-4 text-white pl-0.5" />
+                          </div>
                         </div>
                         {video.duration > 0 && (
-                          <div className="absolute bottom-1 right-1 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded">
+                          <div className="absolute bottom-1 right-1 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded shadow-sm">
                             {formatTime(video.duration * 60)}
                           </div>
                         )}

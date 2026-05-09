@@ -41,14 +41,8 @@ export function withAuth<P extends object>(
 }
 
 // Convenience HOCs for common use cases
-export const withAdminAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
-  withAuth(WrappedComponent, { requiredRoles: ['ADMIN'] })
-
-export const withManagerAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
-  withAuth(WrappedComponent, { requiredRoles: ['JUNIOR_MANAGER', 'SENIOR_MANAGER', 'ADMIN'] })
-
 export const withStudentAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
-  withAuth(WrappedComponent, { requiredRoles: ['STUDENT', 'JUNIOR_MANAGER', 'SENIOR_MANAGER', 'ADMIN'] })
+  withAuth(WrappedComponent, { requiredRoles: ['STUDENT'] })
 
 export const withPremiumAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
   withAuth(WrappedComponent, { requiredSubscriptionTiers: ['PREMIUM', 'PRO'] })

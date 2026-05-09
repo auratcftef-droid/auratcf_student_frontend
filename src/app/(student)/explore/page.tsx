@@ -18,8 +18,8 @@ import {
   ChevronRight,
   Sparkles
 } from "lucide-react"
-import { apiClient } from "@/lib/api-client"
 import { useLang } from "@/components/language-provider"
+import { useApi } from "@/hooks/useApi"
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/zuyd-animation"
 
 interface Course {
@@ -38,29 +38,11 @@ interface Course {
 
 export default function ExploreHub() {
   const { t, lang } = useLang()
-  const [exploreData, setExploreData] = useState<{
+  const { data: exploreData, isLoading: loading } = useApi<{
     trending: Course[]
     newest: Course[]
     recommended: Course[]
-  } | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    const fetchExploreData = async () => {
-      try {
-        const response = await apiClient.get('/courses/explore')
-        if (response.success) {
-          setExploreData(response.data as { trending: Course[]; newest: Course[]; recommended: Course[]; })
-        }
-      } catch (error) {
-        console.error('Error fetching explore data:', error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    fetchExploreData()
-  }, [])
+  }>('/courses/explore')
 
   const CourseCard = ({ course }: { course: Course }) => (
     <Link href={`/cours`} className="flex-none w-[280px] group">

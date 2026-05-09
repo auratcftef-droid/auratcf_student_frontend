@@ -210,8 +210,10 @@ export default function AchievementsPage() {
       <PageShell>
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground">{t("Chargement...", "Loading...")}</p>
+            <div className="flex flex-col items-center justify-center gap-4">
+              <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto" />
+              <p className="text-muted-foreground">{t("Chargement...", "Loading...")}</p>
+            </div>
           </div>
         </div>
       </PageShell>

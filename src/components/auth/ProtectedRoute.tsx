@@ -43,22 +43,14 @@ export default function ProtectedRoute({
 
     // Check role requirements
     if (requiredRoles.length > 0 && !hasRole(requiredRoles)) {
-      // Redirect based on user role to appropriate dashboard
-      if (user?.role === 'ADMIN') {
-        router.replace('/admin')
-      } else if (user?.role === 'SENIOR_MANAGER' || user?.role === 'JUNIOR_MANAGER') {
-        router.replace('/manager/dashboard')
-      } else if (user?.role === 'USER') {
-        router.replace('/home')
-      } else {
-        router.replace('/welcome')
-      }
+      // Don't redirect to external apps - just go to welcome
+      router.replace('/welcome')
       return
     }
 
     // Check subscription tier requirements
     if (requiredSubscriptionTiers.length > 0 && !hasSubscriptionTier(requiredSubscriptionTiers)) {
-      router.replace('/subscription')
+      router.replace('/welcome')
       return
     }
 

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { SharedDataProvider, useSharedData } from '@/components/shared-data-provider';
 import { Button } from '@/components/ui/button';
 import {
-  ArrowRight, Loader2, AlertTriangle, Crown, Info, CheckCircle,
+  ArrowRight, AlertTriangle, Crown, Info, CheckCircle,
   CalendarIcon, Globe, BarChart3, MapPin, FileText, Clock, TrendingUp,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { useLanguage } from '@/components/language-provider';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
+import { useApi } from '@/hooks/useApi';
 import Link from 'next/link';
 import Image from 'next/image';
 import { SimulationHeader } from '@/components/SimulationHeader';
@@ -175,13 +176,32 @@ function ImmigrationPageContent() {
   const router = useRouter();
   const t_ = (fr: string, en: string) => lang === 'fr' ? fr : en;
 
-  // State
-  const [simulations, setSimulations] = useState<ImmigrationSimulation[]>([]);
-  const [monthlyCount, setMonthlyCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [accessGranted, setAccessGranted] = useState(false);
-  const [subscriptionTier, setSubscriptionTier] = useState<string>('FREE');
-  const [hasCheckedAccess, setHasCheckedAccess] = useState(false);
+  // SWR Hooks
+  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/users/quotas' : null);
+  const { data: simsData, isLoading: simsLoading } = useApi('/immigration-simulation/history');
+
+  // Logic
+  const hasAccessChecked = !quotasLoading && userProfile !== undefined;
+  
+  const quota = (quotasData as any)?.IMMIGRATION_SIMULATIONS;
+
+  const accessGranted = useMemo(() => {
+    if (!hasAccessChecked || !quotasData) return false;
+    return quota?.allowed === true;
+  }, [quotasData, hasAccessChecked, quota]);
+
+  useEffect(() => {
+    // If not loading, and access is denied (quota exhausted or wrong tier), redirect
+    if (hasAccessChecked && !accessGranted) {
+      toast.error(t_('Les simulations d\'immigration nécessitent Pro ou vous avez atteint votre limite', 'Immigration simulations require Pro or you have reached your limit'));
+      router.push('/abonnement');
+    }
+  }, [hasAccessChecked, accessGranted, router]);
+
+  const simulations = useMemo<ImmigrationSimulation[]>(() => Array.isArray(simsData) ? simsData : [], [simsData]);
+  const monthlyCount = quota?.used || 0;
+  const monthlyLimit = quota?.limit || 2;
+
   const [isStarting, setIsStarting] = useState(false);
 
   // Config state
@@ -199,52 +219,9 @@ function ImmigrationPageContent() {
   }, [destination]);
 
   useEffect(() => {
-    if (userProfile && !hasCheckedAccess) checkAccess();
-  }, [userProfile, hasCheckedAccess]);
-
-  useEffect(() => {
-    if (accessGranted) Promise.all([fetchSims(), fetchCount()]);
-  }, [accessGranted]);
-
-  useEffect(() => {
     const id = setInterval(() => setTipIndex(p => (p + 1) % TIPS.length), 15000);
     return () => clearInterval(id);
   }, []);
-
-  async function checkAccess() {
-    try {
-      setLoading(true); setHasCheckedAccess(true);
-      const [free, sub] = await Promise.all([
-        apiClient.get('/simulations/free-attempts/count'),
-        apiClient.get('/subscriptions/active'),
-      ]);
-      if (free.success && (free.data as any)?.remainingFreeAttempts > 0) {
-        setSubscriptionTier('FREE_WITH_ATTEMPTS'); setAccessGranted(true); setLoading(false); return;
-      }
-      const tier = (sub.data as any)?.subscription?.tier;
-      setSubscriptionTier(tier || 'FREE');
-      if (tier === 'PRO') { setAccessGranted(true); setLoading(false); return; }
-      setAccessGranted(false); setLoading(false);
-      toast.error(t_('Les simulations d\'immigration nécessitent Pro', 'Immigration simulations require Pro'));
-      router.push('/abonnement');
-    } catch { setLoading(false); setHasCheckedAccess(true); }
-  }
-
-  async function fetchSims() {
-    try {
-      setLoading(true);
-      const r = await apiClient.get('/immigration-simulation/history');
-      if (r.success && r.data) setSimulations(Array.isArray(r.data) ? r.data : []);
-    } catch { toast.error(t_('Erreur de connexion', 'Connection error')); }
-    finally { setLoading(false); }
-  }
-
-  async function fetchCount() {
-    try {
-      const r = await apiClient.get('/immigration-simulation/monthly-count');
-      if (r.success) setMonthlyCount((r.data as any)?.monthlyCount || 0);
-    } catch { /* silent */ }
-  }
 
   async function handleStart() {
     if (!accessGranted) return;
@@ -285,7 +262,10 @@ function ImmigrationPageContent() {
 
   const heroImg = DESTINATIONS.find(d => d.id === destination)?.image || DESTINATIONS[0].image;
 
-  if (loading) return <VoiceSimulationLoader message={t_('Chargement…', 'Loading…')} />;
+  // With SWR we check if we are still verifying access or strictly loading sims
+  const loading = !hasAccessChecked || (accessGranted && simsLoading);
+
+  if (loading && (!simsData || simsData.length === 0)) return <VoiceSimulationLoader message={t_('Chargement…', 'Loading…')} />;
 
   return (
     <div className="min-h-screen bg-white dark:bg-black">
@@ -337,7 +317,7 @@ function ImmigrationPageContent() {
               <Button onClick={handleStart} disabled={isStarting || !accessGranted} size="lg"
                 className="bg-[#D71920] text-white font-bold hover:bg-[#b91218] px-8 h-12 text-sm uppercase tracking-wider flex-shrink-0"
                 style={{ borderRadius: 0 }}>
-                {isStarting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowRight className="w-4 h-4 mr-2" />}
+                {isStarting ? <div className="w-4 h-4 mr-2 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <ArrowRight className="w-4 h-4 mr-2" />}
                 {t_('Démarrer la simulation', 'Start simulation')}
               </Button>
               <Button variant="outline" size="lg" onClick={() => router.push('/immigration-simulations/booking')}
@@ -353,7 +333,7 @@ function ImmigrationPageContent() {
       <main className="max-w-[1400px] mx-auto px-6 lg:px-12 py-16 space-y-20">
 
         {/* ── Access alerts ─────────────────────────────────────────────── */}
-        {!accessGranted && hasCheckedAccess && (
+        {!accessGranted && hasAccessChecked && (
           <div className="flex items-start gap-4 border-l-4 border-[#D71920] bg-red-50 dark:bg-red-900/10 p-5">
             <Crown className="w-5 h-5 text-[#D71920] mt-0.5 flex-shrink-0" />
             <div className="flex-1">
@@ -489,7 +469,7 @@ function ImmigrationPageContent() {
                 className="w-full h-14 bg-[#D71920] text-white font-black hover:bg-[#b91218] text-sm uppercase tracking-wider mt-8"
                 style={{ borderRadius: 0 }}
               >
-                {isStarting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <ArrowRight className="w-5 h-5 mr-2" />}
+                {isStarting ? <div className="w-4 h-4 mr-2 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <ArrowRight className="w-5 h-5 mr-2" />}
                 {t_('Configurer et démarrer', 'Configure & start')}
               </Button>
             </div>

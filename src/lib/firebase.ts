@@ -12,6 +12,7 @@ import {
   connectAuthEmulator,
   User as FirebaseUser
 } from 'firebase/auth'
+export { signInWithPopup }
 // Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyAN0SEgZViyyUhIRReyFuiWL5bvO7aPc8w",
@@ -23,10 +24,10 @@ const firebaseConfig = {
   measurementId: "G-Z7183P926L"
 }
 
-// Initialize Firebase
+// Initialize Firebase cleanly without auto-detecting hosting environment
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
 
-// Initialize Firebase Auth
+// Initialize Firebase Auth explicitly
 export const auth = getAuth(app)
 
 // Analytics will be initialized only on client side when needed
@@ -36,14 +37,12 @@ export const analytics = null
 export const googleProvider = new GoogleAuthProvider()
 googleProvider.addScope('email')
 googleProvider.addScope('profile')
-googleProvider.setCustomParameters({
-  prompt: 'select_account'
-})
+// Removed prompt: 'select_account' to allow direct login if only one account exists
 
 // Google Auth Functions
 export const signInWithGoogle = async () => {
   try {
-    // First try popup method
+    console.log('🌟 Starting Google Auth Popup Flow...');
     const result = await signInWithPopup(auth, googleProvider)
     return {
       success: true,
@@ -51,29 +50,7 @@ export const signInWithGoogle = async () => {
     }
   } catch (error: any) {
     console.error('Google sign-in error:', error)
-    
-    // Handle popup blocked error specifically
-    if (error.code === 'auth/popup-blocked') {
-      return {
-        success: false,
-        error: {
-          code: 'auth/popup-blocked',
-          message: 'Pop-up bloqué. Veuillez autoriser les pop-ups pour ce site et réessayer.'
-        }
-      }
-    }
-    
-    // Handle popup closed by user
-    if (error.code === 'auth/popup-closed-by-user') {
-      return {
-        success: false,
-        error: {
-          code: 'auth/popup-closed-by-user',
-          message: 'Connexion annulée par l\'utilisateur.'
-        }
-      }
-    }
-    
+
     return {
       success: false,
       error: {

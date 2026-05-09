@@ -6,7 +6,7 @@ import { useState, useEffect } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Lock, Crown, Shield, Sparkles, MoveUpIcon as Upgrade } from "lucide-react"
+import { Lock, Crown, Shield, Sparkles, MoveUpIcon as Upgrade, Wallet } from "lucide-react"
 import { useLanguage } from "@/components/language-provider"
 import { useRouter } from "next/navigation"
 import type { SubscriptionTier } from "@/components/types"
@@ -31,28 +31,28 @@ const tierInfo = {
   free: {
     label: "Gratuit",
     labelEn: "Free",
-    icon: Shield,
+    icon: Wallet,
     color: "bg-green-500/10 text-green-400 border-green-500/20",
     bgColor: "bg-green-500",
   },
   essential: {
     label: "Essentiel",
     labelEn: "Essential",
-    icon: Shield,
+    icon: Wallet,
     color: "bg-blue-500/10 text-blue-400 border-blue-500/20",
     bgColor: "bg-blue-500",
   },
   premium: {
     label: "Premium",
     labelEn: "Premium",
-    icon: Crown,
+    icon: Wallet,
     color: "bg-orange-500/10 text-orange-400 border-orange-500/20",
     bgColor: "bg-orange-500",
   },
   pro: {
-    label: "Pro+",
-    labelEn: "Pro+",
-    icon: Sparkles,
+    label: "Pro",
+    labelEn: "Pro",
+    icon: Wallet,
     color: "bg-purple-500/10 text-purple-400 border-purple-500/20",
     bgColor: "bg-purple-500",
   },

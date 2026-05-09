@@ -86,7 +86,7 @@ const dictionary: Record<Lang, Record<string, string>> = {
     "tests.filter.free": "Gratuit",
     "tests.filter.essential": "Essentiel",
     "tests.filter.premium": "Premium",
-    "tests.filter.pro": "Pro+",
+    "tests.filter.pro": "Pro",
     "tests.tcf.simulation": "Simulation TCF/TEF",
     "tests.results": "Voir les résultats des tests",
 
@@ -128,7 +128,7 @@ const dictionary: Record<Lang, Record<string, string>> = {
     "subscription.free": "Gratuit",
     "subscription.essential": "Essentiel",
     "subscription.premium": "Premium",
-    "subscription.pro": "Pro+",
+    "subscription.pro": "Pro",
 
     // Download Page
     "download.title": "Téléchargements",
@@ -560,7 +560,7 @@ const dictionary: Record<Lang, Record<string, string>> = {
     "tests.filter.free": "Free",
     "tests.filter.essential": "Essential",
     "tests.filter.premium": "Premium",
-    "tests.filter.pro": "Pro+",
+    "tests.filter.pro": "Pro",
     "tests.tcf.simulation": "TCF/TEF Simulation",
     "tests.results": "View Test Results",
 
@@ -601,7 +601,7 @@ const dictionary: Record<Lang, Record<string, string>> = {
     "subscription.free": "Free",
     "subscription.essential": "Essential",
     "subscription.premium": "Premium",
-    "subscription.pro": "Pro+",
+    "subscription.pro": "Pro",
 
     // Download Page
     "download.title": "Downloads",

@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch"
 import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog"
 import { useLang } from "@/components/language-provider"
-import { User, Mail, Bell, Target, Award, BarChart3, Settings, Download, Eye, Calendar, Loader2, Crown, Shield, Sparkles, X, CheckCircle2, AlertTriangle } from "lucide-react"
+import { User, Mail, Bell, Target, Award, BarChart3, Settings, Download, Eye, Calendar, Crown, Shield, Sparkles, X, CheckCircle2, AlertTriangle } from "lucide-react"
 import Link from "next/link"
 import { useAuth } from "@/contexts/AuthContext"
 import { apiClient } from "@/lib/api-client"
@@ -279,7 +279,7 @@ export default function ProfilePage() {
         <main className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10">
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
-              <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-muted-foreground" />
+              <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
               <p className="text-muted-foreground">{t("Chargement du profil...", "Loading profile...")}</p>
             </div>
           </div>
@@ -453,7 +453,7 @@ export default function ProfilePage() {
                         >
                           {isProcessingSubscription ? (
                             <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              <div className="w-4 h-4 mr-2 border-2 border-black/20 border-t-black rounded-full animate-spin" />
                               {t("Annulation...", "Cancelling...")}
                             </>
                           ) : (
@@ -761,7 +761,7 @@ export default function ProfilePage() {
               >
                 {saving ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    <div className="w-4 h-4 mr-2 border-2 border-white/20 border-t-white rounded-full animate-spin" />
                     {t("Sauvegarde...", "Saving...")}
                   </>
                 ) : (

@@ -87,19 +87,8 @@ export default function StudentHomePage() {
       }
 
       if (!isStudent && user) {
-        // Redirect to appropriate dashboard based on role
-        // Allow admins to access student pages
-        switch (user.role) {
-          case 'ADMIN':
-            // Allow admins to access student pages
-            break
-          case 'SENIOR_MANAGER':
-          case 'JUNIOR_MANAGER':
-            router.replace('/manager')
-            break
-          default:
-            router.replace('/welcome')
-        }
+        // Non-students not allowed in student app
+        router.replace('/welcome')
       }
     }
   }, [loading, isAuthenticated, isStudent, user, router, mounted])
@@ -108,24 +97,28 @@ export default function StudentHomePage() {
   if (!mounted || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="w-8 h-8 border-2 border-emerald-600 border-t-transparent animate-spin" />
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
+        </div>
       </div>
     )
   }
 
   // Show nothing while redirecting
-  if (!isAuthenticated || (!isStudent && user?.role !== 'ADMIN')) {
+  if (!isAuthenticated || !isStudent) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="w-8 h-8 border-2 border-emerald-600 border-t-transparent animate-spin" />
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
+        </div>
       </div>
     )
   }
 
   return (
-    <main className="font-sans bg-gray-50/50 min-h-screen relative text-foreground">
+    <main className="font-sans bg-background dark:bg-slate-950/50 min-h-screen relative text-foreground">
       {/* Clean Enterprise Background - No rotating images */}
-      <div className="fixed inset-0 -z-10 bg-gray-50/50" />
+      <div className="fixed inset-0 -z-10 bg-background dark:bg-slate-950/50" />
 
       <PageShell>
         <StudySessionProvider>
@@ -157,7 +150,6 @@ export default function StudentHomePage() {
                 <StaggerItem><TestsPanel /></StaggerItem>
                 <StaggerItem><LiveSessions /></StaggerItem>
                 <StaggerItem><Upsell /></StaggerItem>
-                <StaggerItem><SocialFeedWidget /></StaggerItem>
               </StaggerContainer>
             </div>
 

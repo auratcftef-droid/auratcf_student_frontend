@@ -84,6 +84,8 @@ export class RoleBasedSessionManager {
     if (typeof window === 'undefined') return
 
     try {
+      localStorage.setItem('access_token', sessionData.accessToken)
+      localStorage.setItem('refresh_token', sessionData.refreshToken)
       localStorage.setItem('accessToken', sessionData.accessToken)
       localStorage.setItem('refreshToken', sessionData.refreshToken)
       localStorage.setItem('user', JSON.stringify(sessionData.user))
@@ -105,6 +107,8 @@ export class RoleBasedSessionManager {
     try {
       localStorage.removeItem('accessToken')
       localStorage.removeItem('refreshToken')
+      localStorage.removeItem('access_token')
+      localStorage.removeItem('refresh_token')
       localStorage.removeItem('user')
       localStorage.removeItem(this.ACTIVITY_KEY)
       localStorage.removeItem('managerRole')

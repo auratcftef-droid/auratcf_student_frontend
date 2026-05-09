@@ -24,8 +24,7 @@ export default function UnauthorizedPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="text-center text-sm text-muted-foreground">
-            <p>Cette page est réservée aux administrateurs uniquement.</p>
-            <p>Contactez votre administrateur si vous pensez qu'il s'agit d'une erreur.</p>
+            <p>Accès non autorisé.</p>
           </div>
           <div className="flex flex-col space-y-2">
             <Button 
@@ -35,12 +34,6 @@ export default function UnauthorizedPage() {
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
               Retour
-            </Button>
-            <Button 
-              onClick={() => router.push("/manager")} 
-              className="w-full bg-primary hover:bg-primary/90"
-            >
-              Tableau de bord Manager
             </Button>
           </div>
         </CardContent>

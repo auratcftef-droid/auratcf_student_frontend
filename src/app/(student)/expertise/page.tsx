@@ -20,7 +20,6 @@ import {
   Calendar,
   Star,
   Search,
-  Loader2,
   FileText,
   Download,
   Eye,
@@ -482,9 +481,9 @@ export default function ExpertisePage() {
             </div>
 
             {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                <span className="ml-2 text-muted-foreground">{t("Chargement des feedbacks...", "Loading feedbacks...")}</span>
+              <div className="flex flex-col items-center justify-center py-12 gap-4">
+                <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto" />
+                <span className="text-muted-foreground">{t("Chargement des feedbacks...", "Loading feedbacks...")}</span>
               </div>
             ) : filteredFeedbacks.length > 0 ? (
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">

@@ -17,8 +17,7 @@ import {
   Calendar,
   Clock,
   Filter,
-  ChevronDown,
-  Loader2
+  ChevronDown
 } from "lucide-react"
 import { useLang } from "@/components/language-provider"
 import { useAuth } from "@/contexts/AuthContext"
@@ -424,7 +423,7 @@ export default function MarketplacePage() {
                 className="mt-4 max-w-2xl mx-auto text-text-muted-light dark:text-text-muted-dark text-base sm:text-lg font-normal leading-normal"
                 style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}
               >
-                Accédez à des sessions personnalisées en tête-à-tête avec nos instructeurs certifiés de premier plan. Exclusivement pour les abonnés Pro+.
+                Accédez à des sessions personnalisées en tête-à-tête avec nos instructeurs certifiés de premier plan. Exclusivement pour les abonnés Pro.
               </motion.h2>
                       </div>
 
@@ -586,9 +585,9 @@ export default function MarketplacePage() {
               </h3>
 
               {loading ? (
-                <div className="flex items-center justify-center py-20">
-                  <Loader2 className="w-8 h-8 animate-spin text-[#2ECC71]" />
-                  <span className="ml-3 text-lg text-text-muted-light dark:text-text-muted-dark">
+                <div className="flex flex-col items-center justify-center py-20">
+                  <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mb-4" />
+                  <span className="text-lg text-text-muted-light dark:text-text-muted-dark">
                     {t("Chargement des instructeurs...", "Loading instructors...")}
                   </span>
                 </div>

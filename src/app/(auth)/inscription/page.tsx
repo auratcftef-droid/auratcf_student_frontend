@@ -103,8 +103,12 @@ export default function SignupPage() {
   }
 
   useEffect(() => {
-    // Don't auto-redirect on signup pages
-  }, [authLoading, isAuthenticated, isStudent, router])
+    // 1. Instant check: If authenticated, go home immediately
+    if (isAuthenticated && user) {
+      console.log("🚀 User already authenticated, redirecting to home");
+      router.push("/home");
+    }
+  }, [isAuthenticated, user, router])
 
   // Handle traditional registration
   const handleSubmit = async (e: React.FormEvent) => {
@@ -181,9 +185,16 @@ export default function SignupPage() {
 
   // Handle Google signup
   const handleGoogleSignup = async () => {
-    setIsLoading(true)
-    setError("")
-    setSuccess("")
+    // 1. Instant check: If authenticated, go home immediately
+    if (isAuthenticated && user) {
+      console.log("🚀 Session active, redirecting home directly");
+      router.push("/home");
+      return;
+    }
+
+    setIsLoading(true);
+    setError("");
+    setSuccess("");
 
     try {
       const result = await signInWithGoogle()
@@ -222,7 +233,7 @@ export default function SignupPage() {
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"
           style={{
-            backgroundImage: "url('https://i.ibb.co/dJxBbFks/brandasset.png')",
+            backgroundImage: "url('/images/register.png')",
           }}
         />
         {/* Light overlay for text readability */}
@@ -245,12 +256,6 @@ export default function SignupPage() {
             transition={{ duration: 0.8, delay: 0.2 }}
             className="text-center"
           >
-            <AuraLogo
-              className="h-40 w-auto mx-auto drop-shadow-2xl mb-6"
-              width={2000}
-              height={600}
-              priority
-            />
             <h2 className="text-3xl font-bold tracking-tight text-white mb-3">
               {t("Votre succès commence ici", "Your success starts here")}
             </h2>
@@ -307,8 +312,8 @@ export default function SignupPage() {
         />
 
         {/* Mobile logo */}
-        <div className="mb-6 flex items-center gap-3 lg:hidden">
-          <AuraLogo className="h-10 w-auto" width={300} height={90} priority />
+        <div className="mb-8 flex items-center gap-3 lg:hidden">
+          <AuraLogo className="h-16 w-auto" width={500} height={150} priority />
         </div>
 
         {/* Back to home */}
@@ -328,7 +333,13 @@ export default function SignupPage() {
           className="mx-auto w-full max-w-sm space-y-5"
         >
           {/* Header */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 flex flex-col items-center sm:items-start">
+            <AuraLogo
+              className="h-32 w-auto mb-8 hidden lg:block"
+              width={1200}
+              height={360}
+              priority
+            />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               {t("Créer un compte", "Create an account")}
             </h1>

@@ -9,7 +9,7 @@ import { useSession } from "./use-session"
 import { useStudySession } from "@/contexts/StudySessionContext"
 import { apiClient } from "@/lib/api-client"
 import { Button } from "@/components/ui/button"
-import { Play } from "lucide-react"
+import { motion, AnimatePresence } from "framer-motion"
 
 const motivationalQuotes = [
   {
@@ -127,42 +127,27 @@ export default function PersonalizedGreeting() {
     }
   }, [isAuthenticated, user])
 
-  // Monument Images (10 Cameroon, 10 Canada)
+  // Monument Images (Updated with valid paths)
   const monumentImages = [
-    // Cameroon
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Monument_de_la_R%C3%A9unification_Yaound%C3%A9.jpg/1920px-Monument_de_la_R%C3%A9unification_Yaound%C3%A9.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Bamun_sultan_palace.jpg/1280px-Bamun_sultan_palace.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Chutes_de_la_Lobe.jpg/1280px-Chutes_de_la_Lobe.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Waza-NP-Elephant.jpg/1280px-Waza-NP-Elephant.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/9/96/Mont-Cameroun.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Rhumsiki_Peak.jpg/1280px-Rhumsiki_Peak.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Kribi_beach.jpg/1280px-Kribi_beach.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Bafut_Palace.jpg/1280px-Bafut_Palace.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Dja_Faunal_Reserve.jpg/1280px-Dja_Faunal_Reserve.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Limbe_botanic_garden.jpg/1280px-Limbe_botanic_garden.jpg",
-    // Canada
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Toronto_-_ON_-_Toronto_Harbour_-_CN_Tower.jpg/1280px-Toronto_-_ON_-_Toronto_Harbour_-_CN_Tower.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Parliament_Hill_Ottawa.jpg/1280px-Parliament_Hill_Ottawa.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Moraine_Lake-Banff_NP.JPG/1280px-Moraine_Lake-Banff_NP.JPG",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Niagara_Falls_view.jpg/1280px-Niagara_Falls_view.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Chateau_Frontenac_Quebec_City.jpg/1280px-Chateau_Frontenac_Quebec_City.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Peggys_Cove_Lighthouse.jpg/1280px-Peggys_Cove_Lighthouse.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Notre-Dame_Basilica_Montreal.jpg/1280px-Notre-Dame_Basilica_Montreal.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Lake_Louise_2004.jpg/1280px-Lake_Louise_2004.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Hopewell_Rocks.jpg/1280px-Hopewell_Rocks.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Capilano_Suspension_Bridge.jpg/1280px-Capilano_Suspension_Bridge.jpg"
+    "/images/monument2.jpg",
+    "/images/monument3.jpg",
+    "/images/monument5.jpg",
+    "/images/monument6.jpg"
   ]
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
 
-  // Rotate images every 5 minutes - Moved to top level
+  // Rotate images every 10 minutes
   useEffect(() => {
+    // Start with a random image
     setCurrentImageIndex(Math.floor(Math.random() * monumentImages.length))
+
     const interval = setInterval(() => {
       setCurrentImageIndex((prev) => (prev + 1) % monumentImages.length)
-    }, 30 * 1000) // 30 seconds
+    }, 10 * 60 * 1000) // 10 minutes
+
     return () => clearInterval(interval)
-  }, [])
+  }, [monumentImages.length])
 
   // -- EARLY RETURN AFTER HOOKS --
   if (!mounted || !isAuthenticated || !user) {
@@ -237,19 +222,27 @@ export default function PersonalizedGreeting() {
   return (
     <section className="relative overflow-hidden border-b border-gray-200 transition-all duration-1000">
       {/* Blurred Background Image with Overlay */}
-      <div className="absolute inset-0 -z-10 bg-gray-100">
-        <img
-          key={currentImageIndex} // Key forces re-render for smooth transition if we want simple cut, or remove key for crossfade if implemented
-          src={monumentImages[currentImageIndex]}
-          alt="Monument background"
-          className="w-full h-full object-cover blur-[1px] scale-105 opacity-50 transition-opacity duration-1000"
-          onError={(e) => {
-            // Fallback if a URL breaks
-            e.currentTarget.src = "/images/greeting/day1.jpg"
-          }}
-        />
+      <div className="absolute inset-0 -z-10 bg-gray-100 dark:bg-gray-950 overflow-hidden">
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={currentImageIndex}
+            src={monumentImages[currentImageIndex]}
+            alt="Monument background"
+            initial={{ opacity: 0, x: 20, scale: 1.05 }}
+            animate={{ opacity: 0.5, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -20, scale: 0.95 }}
+            transition={{ duration: 1.5, ease: "easeInOut" }}
+            className="absolute inset-0 w-full h-full object-cover blur-[0px] opacity-80 dark:opacity-50"
+            onError={(e) => {
+              const target = e.target as HTMLImageElement;
+              console.error("❌ Image load failed:", target.src);
+              // Fallback to a known valid monument if one fails
+              target.src = "/images/monument2.jpg";
+            }}
+          />
+        </AnimatePresence>
         {/* White overlay to ensure text readability */}
-        <div className="absolute inset-0 bg-white/60" />
+        <div className="absolute inset-0 bg-white/60 dark:bg-black/60" />
       </div>
 
       <div className="container relative mx-auto max-w-screen-2xl px-4 md:px-8 py-8">
@@ -261,10 +254,10 @@ export default function PersonalizedGreeting() {
               {/* Greeting Header */}
               <div className="flex items-center justify-between">
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-bold text-gray-900 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
                     {timeInfo.greeting}, <span className="text-[#2ECC71]">{user.firstName || "Apprenant"}</span>
                   </h1>
-                  <p className="text-gray-500 mt-2 text-lg">
+                  <p className="text-gray-500 dark:text-gray-400 mt-2 text-lg">
                     {lang === "fr" ? "Prêt pour une nouvelle session d'apprentissage ?" : "Ready for a new learning session?"}
                   </p>
                 </div>

@@ -67,7 +67,7 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
   const [saving, setSaving] = useState(false)
 
   const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
-  const subscriptions = ['Gratuit', 'Essentiel', 'Premium', 'Pro+']
+  const subscriptions = ['Gratuit', 'Essentiel', 'Premium', 'Pro']
 
   const getStatusColor = (isPublished: boolean) => {
     if (isPublished) {
@@ -101,7 +101,7 @@ export default function UnifiedCourseCard({ course, onUpdate, onDelete }: Unifie
         return "bg-blue-500/10 text-blue-400 border-blue-500/20"
       case "Premium":
         return "bg-purple-500/10 text-purple-400 border-purple-500/20"
-      case "Pro+":
+      case "Pro":
         return "bg-yellow-500/10 text-yellow-400 border-yellow-500/20"
       default:
         return "bg-gray-500/10 text-gray-400 border-gray-500/20"

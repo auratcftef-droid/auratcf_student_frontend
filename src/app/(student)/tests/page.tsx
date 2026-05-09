@@ -5,12 +5,17 @@ import PageShell from "@/components/page-shell"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Clock, Users, Star, Lock, Play, Award, Target, BookOpen, Brain, TrendingUp, Headphones, FileText, PenSquare, Mic, Puzzle, Bookmark } from "lucide-react"
+import { Clock, Users, Star, Lock, Play, Award, Target, BookOpen, Brain, TrendingUp, Headphones, FileText, PenSquare, Mic, Puzzle, Bookmark, Search } from "lucide-react"
 import { useLang } from "@/components/language-provider"
 import { apiClient } from "@/lib/api-client"
+import { useApi } from "@/hooks/useApi"
+import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { getTestImage, getImageAltText } from "@/lib/imageUtils"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { Input } from "@/components/ui/input"
 
 const testTypeColors = {
   tcf: "#007BFF",
@@ -77,7 +82,7 @@ const matchesSelectedCategory = (testCategory: string, selectedKey: string) => {
 
 const TestsPage = React.memo(function TestsPage() {
   const { lang } = useLang()
-  const [chip, setChip] = useState<3 | 5 | 10 | 20 | 30>(30)
+  const [chip, setChip] = useState<15 | 20 | 30 | 45 | 60>(15)
   const [userTier, setUserTier] = useState<string>("FREE") // Will be fetched from user profile
   const [selectedTier, setSelectedTier] = useState<string>("all")
   const [selectedLevel, setSelectedLevel] = useState<string>("all")
@@ -142,56 +147,46 @@ const TestsPage = React.memo(function TestsPage() {
     fetchUserSubscription()
   }, [])
 
+  const { data: apiResponse, isLoading: apiLoading } = useApi<{ success: boolean, data: any[] }>('/tests')
+
   // Fetch tests from backend
   useEffect(() => {
-    const fetchTests = async () => {
-      try {
-        setLoading(true)
-        const response = await apiClient.get('/tests')
-        if ((response as any).success) {
-          const transformedTests = (response as any).data.map((test: any) => ({
-            id: test.id,
-            title: test.title,
-            titleEn: test.titleEn || test.title,
-            description: test.description,
-            descriptionEn: test.descriptionEn || test.description,
-            level: test.level,
-            category: test.category,
-            subscriptionTier: test.requiredTier || test.subscriptionTier, // Use requiredTier from backend
-            requiredTier: (test.requiredTier || test.subscriptionTier)?.toLowerCase(), // No fallback - use actual value
-            contentType: test.contentType,
-            type: test.contentType?.toLowerCase() || 'test',
-            fileUrl: test.fileUrl,
-            thumbnailUrl: test.thumbnailUrl,
-            image: test.image || test.thumbnailUrl || '/placeholder.svg',
-            duration: test.duration,
-            tags: test.tags || [],
-            isPublished: test.isPublished,
-            isOfficial: test.isOfficial || false,
-            questionCount: test.questionCount || 20,
-            completionCount: test.completionCount || 0,
-            averageScore: test.averageScore || 0,
-            difficulty: test.difficulty || '3',
-            hasAIFeedback: test.hasAIFeedback || false,
-            createdAt: test.createdAt,
-            updatedAt: test.updatedAt
-          }))
-          setTests(transformedTests)
-        } else {
-          // No tests available from backend
-          setTests([])
-        }
-      } catch (error) {
-        console.error('Error fetching tests:', error)
-        // Set empty array if backend fails
-        setTests([])
-      } finally {
-        setLoading(false)
-      }
+    if (apiResponse?.success) {
+      const transformedTests = (apiResponse as any).data.map((test: any) => ({
+        id: test.id,
+        title: test.title,
+        titleEn: test.titleEn || test.title,
+        description: test.description,
+        descriptionEn: test.descriptionEn || test.description,
+        level: test.level,
+        category: test.category,
+        subscriptionTier: test.requiredTier || test.subscriptionTier, // Use requiredTier from backend
+        requiredTier: (test.requiredTier || test.subscriptionTier)?.toLowerCase(), // No fallback - use actual value
+        contentType: test.contentType,
+        type: test.contentType?.toLowerCase() || 'test',
+        fileUrl: test.fileUrl,
+        thumbnailUrl: test.thumbnailUrl,
+        image: test.image || test.thumbnailUrl || '/placeholder.svg',
+        duration: test.duration,
+        tags: test.tags || [],
+        isPublished: test.isPublished,
+        isOfficial: test.isOfficial || false,
+        questionCount: test.questionCount || 20,
+        completionCount: test.completionCount || 0,
+        averageScore: test.averageScore || 0,
+        difficulty: test.difficulty || '3',
+        hasAIFeedback: test.hasAIFeedback || false,
+        createdAt: test.createdAt,
+        updatedAt: test.updatedAt
+      }))
+      setTests(transformedTests)
     }
-
-    fetchTests()
-  }, [])
+    if (apiLoading) {
+      setLoading(true)
+    } else {
+      setLoading(false)
+    }
+  }, [apiResponse, apiLoading])
 
   // Fetch user test attempts and calculate statistics
   useEffect(() => {
@@ -280,11 +275,11 @@ const TestsPage = React.memo(function TestsPage() {
     let filtered = filteredTests
 
     // Duration filter
-    if (chip === 3) filtered = filtered.filter(test => test.duration <= 5)
-    else if (chip === 5) filtered = filtered.filter(test => test.duration <= 15)
-    else if (chip === 10) filtered = filtered.filter(test => test.duration <= 30)
-    else if (chip === 20) filtered = filtered.filter(test => test.duration <= 60)
-    else filtered = filtered.filter(test => test.duration <= 120)
+    if (chip === 15) filtered = filtered.filter(test => test.duration <= 15)
+    else if (chip === 20) filtered = filtered.filter(test => test.duration <= 20)
+    else if (chip === 30) filtered = filtered.filter(test => test.duration <= 30)
+    else if (chip === 45) filtered = filtered.filter(test => test.duration <= 45)
+    else filtered = filtered.filter(test => test.duration <= 60)
 
     return filtered
   }, [filteredTests, chip])
@@ -310,53 +305,111 @@ const TestsPage = React.memo(function TestsPage() {
 
   return (
     <PageShell>
-      {/* Hero Section */}
-      <section className="relative overflow-hidden py-24 px-4 sm:px-6 lg:px-8 min-h-[55vh]">
-        {/* Background image */}
-        <div className="absolute inset-0 -z-10">
+      {/* Enhanced Hero Section */}
+      <section className="relative overflow-hidden border-b border-gray-200 transition-all duration-1000">
+        <div className="absolute inset-0 -z-10 bg-gray-100 dark:bg-gray-950 overflow-hidden">
           <Image
             key={heroImages[heroIndex]}
             src={heroImages[heroIndex]}
             alt={t("Étudiant se préparant à un test", "Student preparing for a test")}
             fill
-            className="object-cover"
+            className="absolute inset-0 w-full h-full object-cover opacity-80 dark:opacity-50"
             priority
           />
+          {/* White overlay to ensure text readability */}
+          <div className="absolute inset-0 bg-white/60 dark:bg-black/60" />
         </div>
-        {/* Readability overlays */}
-        <div className="pointer-events-none absolute inset-0 -z-0 bg-gradient-to-b from-black/35 via-black/15 to-transparent" />
-        <div className="pointer-events-none absolute inset-0 -z-0 bg-gradient-to-br from-transparent via-transparent to-purple-800/40" />
 
-        <div className="max-w-7xl mx-auto text-center flex flex-col justify-center min-h-[40vh]">
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 text-white">
-            {t("Tests & Simulations", "Tests & Simulations")}
-          </h1>
-          <p className="text-lg md:text-xl text-white/90 max-w-3xl mx-auto leading-relaxed">
-            {t(
-              "Évaluez votre niveau avec nos tests TCF, TEF. Entraînez-vous avec des simulations réalistes et suivez votre progression.",
-              "Assess your level with TCF, TEF tests. Practice with realistic simulations and track your progress."
-            )}
-          </p>
+        <div className="container relative mx-auto max-w-screen-2xl px-4 md:px-8 py-8 md:py-12">
+          <div className="grid lg:grid-cols-3 gap-6 items-center">
+            {/* Main Text Card */}
+            <Card className="lg:col-span-2 p-8 border-none shadow-none bg-transparent">
+              <div className="space-y-6">
+                <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white tracking-tight">
+                  {t("Tests & Simulations", "Tests & Simulations")}
+                </h1>
+                <p className="text-gray-700 dark:text-gray-300 mt-4 text-lg md:text-xl leading-relaxed max-w-3xl">
+                  {t(
+                    "Évaluez votre niveau avec nos tests TCF, TEF. Entraînez-vous avec des simulations réalistes et suivez votre progression.",
+                    "Assess your level with TCF, TEF tests. Practice with realistic simulations and track your progress."
+                  )}
+                </p>
+              </div>
+            </Card>
 
-          {/* Quick stats */}
-          <div className="grid grid-cols-3 gap-8 mt-10 max-w-md mx-auto">
-            <div>
-              <div className="text-2xl font-bold text-white">120+</div>
-              <div className="text-sm text-white/85">{t("Tests", "Tests")}</div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-white">IA</div>
-              <div className="text-sm text-white/85">{t("Feedback instantané", "Instant feedback")}</div>
-            </div>
-            <div>
-              <div className="text-2xl font-bold text-white">A1–C2</div>
-              <div className="text-sm text-white/85">{t("Tous niveaux", "All levels")}</div>
-            </div>
+            {/* Stats Card */}
+            <Card className="p-6 bg-card border-gray-100 dark:border-gray-800 shadow-sm flex flex-col justify-center h-full">
+              <div className="space-y-6">
+                <div className="flex flex-col gap-2 border-b border-gray-200 dark:border-gray-800 pb-4">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+                      {t("Tests disponibles", "Available tests")}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {loading ? (
+                        <span className="text-xl font-bold text-gray-400 dark:text-gray-500 animate-pulse">...</span>
+                      ) : (
+                        <span className="text-xl font-bold text-[#2ECC71] dark:text-[#2ECC71]">{filteredTests.length || tests.length}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2 border-b border-gray-200 dark:border-gray-800 pb-4">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+                      {t("Tests complétés", "Tests completed")}
+                    </span>
+                    <div className="flex items-center gap-2">
+                       {loading ? (
+                        <span className="text-xl font-bold text-gray-400 dark:text-gray-500 animate-pulse">...</span>
+                      ) : (
+                        <span className="text-xl font-bold text-[#2ECC71] dark:text-[#2ECC71]">
+                          {completedTests}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-gray-500 uppercase tracking-wide">
+                      {t("Temps total", "Total time")}
+                    </span>
+                    <div className="flex items-center gap-2">
+                        {loading ? (
+                          <span className="text-xl font-bold text-gray-400 dark:text-gray-500 animate-pulse">...</span>
+                        ) : (
+                          <span className="text-xl font-bold text-[#2ECC71] dark:text-[#2ECC71]">
+                            {Math.round(totalTimeSpent / 60)}h
+                          </span>
+                        )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Card>
           </div>
         </div>
       </section>
 
       <main className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 py-10">
+
+        {/* Search Section */}
+        <section className="mb-8">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Input
+                className="pl-10 h-12 bg-card border-gray-200 dark:border-gray-800 text-foreground text-lg focus:ring-emerald-500 rounded-none shadow-sm"
+                placeholder={t("Rechercher un test...", "Search for a test...")}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
+        </section>
 
         {/* Quick Test Panel */}
         <section className="mb-12">
@@ -368,13 +421,13 @@ const TestsPage = React.memo(function TestsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <span className="text-sm font-medium text-foreground">{t("Test rapide", "Quick test")}:</span>
                 <div className="flex items-center gap-2 flex-wrap">
-              {([3, 5, 10, 20, 30] as const).map((m) => (
+              {([15, 20, 30, 45, 60] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setChip(m)}
                       className={`h-9 rounded-full border px-4 text-sm font-medium transition-all active:scale-95 ${
                     chip === m
-                          ? "bg-[#007BFF] text-white border-[#007BFF] shadow-md"
+                          ? "bg-[#2ECC71] text-black border-[#2ECC71] shadow-md"
                           : "bg-background text-foreground border-gray-200 dark:border-gray-700 hover:bg-accent"
                   }`}
                   aria-pressed={chip === m}
@@ -385,12 +438,6 @@ const TestsPage = React.memo(function TestsPage() {
                 </div>
             </div>
             <div className="flex items-center gap-3">
-                <Link href="/test-niveau" aria-label={t("Test de niveau", "Level test")}>
-                  <Button className="bg-[#2ECC71] hover:bg-[#2ECC71]/90 text-black gap-2 shadow-md">
-                <Target className="h-4 w-4" />
-                {t("Test de niveau", "Level test")}
-              </Button>
-                </Link>
               <Link href="/tests/all">
                   <Button variant="outline" className="gap-2">
                     <BookOpen className="h-4 w-4" />
@@ -398,7 +445,7 @@ const TestsPage = React.memo(function TestsPage() {
                   </Button>
               </Link>
               <Link href="/expertise" aria-label={t("Avis d'expert", "Expert review")}>
-                  <Button className="bg-green-600 hover:bg-green-700 text-white gap-2 shadow-md">
+                  <Button className="bg-[#2ECC71] hover:bg-[#2ECC71]/90 text-black gap-2 shadow-md">
                     <Brain className="h-4 w-4" />
                     {t("Avis d'expert", "Expert review")}
                   </Button>
@@ -435,7 +482,7 @@ const TestsPage = React.memo(function TestsPage() {
               { key: "free", labelFr: "Tout gratuit", labelEn: "All Free", color: "#2ECC71" },
               { key: "essential", labelFr: "Essentiel", labelEn: "Essential", color: "#007BFF" },
               { key: "premium", labelFr: "Premium", labelEn: "Premium", color: "#F39C12" },
-              { key: "pro", labelFr: "Pro+", labelEn: "Pro+", color: "#8E44AD" },
+              { key: "pro", labelFr: "Pro", labelEn: "Pro", color: "#8E44AD" },
             ].map(({ key, labelFr, labelEn, color }) => (
               <div
                 key={key}
@@ -549,38 +596,7 @@ const TestsPage = React.memo(function TestsPage() {
             <TestGrid tests={filteredTests} userTier={userTier} loading={loading} />
         </section>
 
-        {/* Enhanced Statistics Section */}
-        <section className="mt-16">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-xl font-semibold font-[var(--font-poppins)] text-foreground">
-              {t("Statistiques des tests", "Test statistics")}
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="rounded-xl border p-6 text-center bg-gradient-to-br from-[#007BFF]/10 to-[#007BFF]/5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="text-3xl font-bold text-[#007BFF] mb-2">{filteredTests.length}</div>
-              <div className="text-sm font-medium text-muted-foreground">{t("Tests disponibles", "Available tests")}</div>
-            </div>
-            <div className="rounded-xl border p-6 text-center bg-gradient-to-br from-[#2ECC71]/10 to-[#2ECC71]/5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="text-3xl font-bold text-[#2ECC71] mb-2">
-                {filteredTests.filter((test) => test.subscriptionTier === "FREE").length}
-              </div>
-              <div className="text-sm font-medium text-muted-foreground">{t("Tests gratuits", "Free tests")}</div>
-            </div>
-            <div className="rounded-xl border p-6 text-center bg-gradient-to-br from-[#F39C12]/10 to-[#F39C12]/5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="text-3xl font-bold text-[#F39C12] mb-2">
-                {completedTests}
-              </div>
-              <div className="text-sm font-medium text-muted-foreground">{t("Tests complétés", "Tests completed")}</div>
-            </div>
-            <div className="rounded-xl border p-6 text-center bg-gradient-to-br from-[#8E44AD]/10 to-[#8E44AD]/5 shadow-sm hover:shadow-md transition-shadow">
-              <div className="text-3xl font-bold text-[#8E44AD] mb-2">
-                {Math.round(totalTimeSpent / 60)}h
-              </div>
-              <div className="text-sm font-medium text-muted-foreground">{t("Temps total", "Total time")}</div>
-            </div>
-          </div>
-        </section>
+        {/* Enhanced Statistics Section removed as stats are now in Hero */}
 
         {/* Action Buttons Section */}
         <section className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
@@ -675,15 +691,20 @@ function TestGrid({ tests, userTier, loading }: { tests: Test[]; userTier: strin
     }
   }
 
-  if (loading) {
+  if (loading && tests.length === 0) {
     return (
-      <div className="text-center py-16">
-        <div className="flex flex-col items-center justify-center gap-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-          <p className="text-muted-foreground text-lg">
-            {t("Chargement des tests...", "Loading tests...")}
-          </p>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="rounded-xl border bg-card overflow-hidden animate-pulse">
+            <div className="aspect-video bg-muted" />
+            <div className="p-5">
+              <div className="h-4 bg-muted rounded w-1/3 mb-4" />
+              <div className="h-6 bg-muted rounded w-3/4 mb-2" />
+              <div className="h-4 bg-muted rounded w-full mb-2" />
+              <div className="h-4 bg-muted rounded w-2/3" />
+            </div>
+          </div>
+        ))}
       </div>
     )
   }

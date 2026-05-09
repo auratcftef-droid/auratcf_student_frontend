@@ -20,7 +20,6 @@ import {
   User,
   CheckCircle,
   AlertCircle,
-  Loader2,
   ArrowLeft
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -322,7 +321,7 @@ function VoiceSimulationRoom() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
           <p>Chargement de la simulation...</p>
         </div>
       </div>
@@ -396,7 +395,7 @@ function VoiceSimulationRoom() {
                 <div className="mb-4">
                   {call?.status === 'loading' && (
                     <div className="flex items-center justify-center gap-2 text-blue-600">
-                      <Loader2 className="h-5 w-5 animate-spin" />
+                      <div className="h-5 w-5 border-2 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
                       <span>Connexion en cours...</span>
                     </div>
                   )}

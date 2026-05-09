@@ -189,7 +189,7 @@ export default function AudioRecorder({
       {recordedBlob && (
         <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
           <p className="text-sm text-green-700 dark:text-green-400">
-            ✓ Recording ready to submit
+            Recording ready to submit
           </p>
         </div>
       )}

@@ -689,7 +689,7 @@ function VoicePageContent() {
                         } transition-opacity`}
                       >
                         {isLoading ? (
-                          <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          <div className="w-5 h-5 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
                         ) : isPlaying ? (
                           <Pause className="w-5 h-5" />
                         ) : (

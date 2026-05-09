@@ -59,7 +59,7 @@ export default function LevelAccessControl({
     free: { fr: "Gratuit", en: "Free" },
     essential: { fr: "Essentiel", en: "Essential" },
     premium: { fr: "Premium", en: "Premium" },
-    pro: { fr: "Pro+", en: "Pro+" },
+    pro: { fr: "Pro", en: "Pro" },
   }
 
   if (hasAccess) {

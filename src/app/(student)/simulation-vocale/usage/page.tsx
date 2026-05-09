@@ -6,6 +6,7 @@ import { SimulationHeader } from '@/components/SimulationHeader';
 import { useLanguage } from '@/components/language-provider';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api-client';
+import { useApi } from '@/hooks/useApi';
 import { 
   BarChart3, 
   Package, 
@@ -50,49 +51,25 @@ function UsagePageContent() {
   
   const t_ = (fr: string, en: string) => lang === "fr" ? fr : en;
 
-  const [simulations, setSimulations] = useState<VoiceSimulation[]>([]);
-  const [monthlyData, setMonthlyData] = useState<MonthlyCountData>({
-    monthlyCount: 0,
-    limit: 2,
-    remaining: 2,
-    subscriptionTier: 'FREE'
-  });
-  const [loading, setLoading] = useState(true);
+  // SWR Hooks
+  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/users/quotas' : null);
+  const { data: simsData, isLoading: simsLoading } = useApi('/voice-simulation/history');
 
-  useEffect(() => {
-    fetchSimulations();
-    fetchMonthlyCount();
-  }, []);
+  const loading = quotasLoading || simsLoading;
 
-  const fetchSimulations = async () => {
-    try {
-      const response = await apiClient.get('/voice-simulation/history');
-      if (response.success && response.data) {
-        setSimulations(Array.isArray(response.data) ? response.data : []);
-      }
-    } catch (error) {
-      console.error('Error fetching simulations:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const simulations = React.useMemo<VoiceSimulation[]>(() => {
+    return Array.isArray(simsData) ? simsData : [];
+  }, [simsData]);
 
-  const fetchMonthlyCount = async () => {
-    try {
-      const response = await apiClient.get('/voice-simulation/monthly-count');
-      if (response.success && response.data) {
-        const data = response.data as MonthlyCountData;
-        setMonthlyData({
-          monthlyCount: data.monthlyCount || 0,
-          limit: data.limit || 2,
-          remaining: data.remaining || 0,
-          subscriptionTier: data.subscriptionTier || 'FREE'
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching monthly count:', error);
-    }
-  };
+  const monthlyData = React.useMemo<MonthlyCountData>(() => {
+    const quota = (quotasData as any)?.VOICE_SIMULATIONS;
+    return {
+      monthlyCount: quota?.used || 0,
+      limit: quota?.limit || 0,
+      remaining: quota?.remaining || 0,
+      subscriptionTier: quota?.tier || 'FREE'
+    };
+  }, [quotasData]);
 
   const getDaysUntilReset = () => {
     const now = new Date();
@@ -284,7 +261,7 @@ function UsagePageContent() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#2ECC71] mx-auto mb-4"></div>
+          <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
           <p className="text-foreground">{t_('Chargement des statistiques...', 'Loading usage analytics...')}</p>
         </div>
       </div>

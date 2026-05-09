@@ -23,22 +23,9 @@ export function ProtectedRoute({
   useEffect(() => {
     if (!ready) return
 
-    // Not authenticated - redirect to appropriate login page
+    // Not authenticated - redirect to login
     if (!isAuthenticated) {
-      // Prevent circular redirects
-      const currentPath = window.location.pathname
-      if (currentPath === redirectTo) {
-        return // Don't redirect if already on the target page
-      }
-      
-      // Redirect to appropriate login page based on current path
-      if (currentPath.startsWith('/admin')) {
-        router.replace('/admin/login')
-      } else if (currentPath.startsWith('/manager')) {
-        router.replace('/manager')
-      } else {
-        router.replace(redirectTo)
-      }
+      router.replace(redirectTo)
       return
     }
 

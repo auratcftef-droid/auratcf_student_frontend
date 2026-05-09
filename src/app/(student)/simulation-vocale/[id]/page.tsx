@@ -10,7 +10,6 @@ import {
   MicOff,
   Video,
   VideoOff,
-  Loader2,
   AlertCircle,
   Wifi,
   Subtitles,
@@ -1509,7 +1508,7 @@ function SimulationRoomContent() {
             >
               {isConnecting ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <div className="w-5 h-5 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
                   Connexion...
                 </>
               ) : (

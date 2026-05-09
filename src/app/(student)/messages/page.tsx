@@ -944,8 +944,11 @@ export default function StudentMessagesPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
+      <div className="flex items-center justify-center h-screen bg-background">
+        <div className="text-center">
+          <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">{t('Chargement des messages...', 'Loading messages...')}</p>
+        </div>
       </div>
     )
   }
@@ -1329,7 +1332,7 @@ export default function StudentMessagesPage() {
                   className="bg-blue-500 hover:bg-blue-600 text-white rounded-full p-3 min-w-12 h-12 transition-all duration-200 disabled:opacity-50"
                       >
                         {isSending ? (
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/20 border-t-white"></div>
                         ) : (
                           <Send className="h-4 w-4" />
                         )}

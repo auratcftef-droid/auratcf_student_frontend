@@ -10,6 +10,7 @@ import { useStudySession } from "@/contexts/StudySessionContext"
 import { apiClient } from "@/lib/api-client"
 import { Button } from "@/components/ui/button"
 import { Play } from "lucide-react"
+import { motion, AnimatePresence } from "framer-motion"
 
 const motivationalQuotes = [
   {
@@ -72,40 +73,78 @@ export default function PersonalizedGreeting() {
     }
   }
 
-  // Location Effect
+  // Refined Location Effect
   useEffect(() => {
-    // Attempt to get location if not already present in user profile
     const detectLocation = async () => {
-      if (user?.city && user?.country) {
-        setUserLocation({ city: user.city, country: user.country })
-        return
-      }
+      // 1. Try Browser Geolocation API first (User requested "real location")
+      if ("geolocation" in navigator) {
+        console.log("📍 Attempting Web Geolocation...");
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            try {
+              const { latitude, longitude } = position.coords;
+              console.log(`📍 Coords: ${latitude}, ${longitude}`);
 
-      // Only fetch if authenticated
-      if (!isAuthenticated) return
+              const response = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=fr`);
+              const data = await response.json();
+
+              const city = data.city || data.locality || data.principalSubdivision || "Yaoundé";
+              const country = data.countryName || "Cameroun";
+
+              console.log("✅ Geolocation success! Target city:", city);
+              setUserLocation({ city, country });
+
+              // Update backend profile if we found a city that isn't the default error "Douala"
+              if (city && city !== user?.city) {
+                apiClient.put('/users/profile', { city, country }).catch(e => console.error("Profile update error:", e));
+              }
+            } catch (err) {
+              console.warn("⚠️ Reverse geocode failed:", err);
+              fetchIpFallback();
+            }
+          },
+          (error) => {
+            console.warn("⚠️ Geolocation error:", error.message);
+            fetchIpFallback();
+          },
+          { timeout: 8000, enableHighAccuracy: true }
+        );
+      } else {
+        fetchIpFallback();
+      }
+    };
+
+    const fetchIpFallback = async () => {
+      // If we already have a city that isn't Douala, don't overwrite it with a generic IP check
+      if (userLocation && userLocation.city !== "Douala") return;
 
       try {
-        // Use a free IP geolocation service
-        const response = await fetch('https://ipapi.co/json/')
-        const data = await response.json()
+        console.log("🌐 Falling back to IP detection...");
+        const response = await fetch('https://ipapi.co/json/');
+        const data = await response.json();
 
         if (data.city && data.country_name) {
-          const newLocation = { city: data.city, country: data.country_name }
-          setUserLocation(newLocation)
+          console.log(`🌐 IP says: ${data.city}`);
 
-          // Update backend profile with detected location
-          await apiClient.put('/users/profile', {
-            city: data.city,
-            country: data.country_name
-          })
+          // If the detect failed and the user profile has a city, we might prefer profile
+          if (user?.city && user?.city !== "Douala") {
+            setUserLocation({ city: user.city, country: user.country || data.country_name });
+            return;
+          }
+
+          setUserLocation({ city: data.city, country: data.country_name });
+
+          if (data.city !== user?.city) {
+            apiClient.put('/users/profile', { city: data.city, country: data.country_name }).catch(() => { });
+          }
         }
       } catch (error) {
-        console.warn('Failed to detect location:', error)
+        console.warn('❌ IP detection failed:', error);
       }
-    }
+    };
 
     if (isAuthenticated) {
-      detectLocation() // Call inside, but effect runs unconditionally
+      detectLocation();
     }
   }, [isAuthenticated, user?.city, user?.country])
 
@@ -127,42 +166,27 @@ export default function PersonalizedGreeting() {
     }
   }, [isAuthenticated, user])
 
-  // Monument Images (10 Cameroon, 10 Canada)
+  // Monument Images (Updated with valid paths)
   const monumentImages = [
-    // Cameroon
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Monument_de_la_R%C3%A9unification_Yaound%C3%A9.jpg/1920px-Monument_de_la_R%C3%A9unification_Yaound%C3%A9.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/Bamun_sultan_palace.jpg/1280px-Bamun_sultan_palace.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Chutes_de_la_Lobe.jpg/1280px-Chutes_de_la_Lobe.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/Waza-NP-Elephant.jpg/1280px-Waza-NP-Elephant.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/9/96/Mont-Cameroun.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Rhumsiki_Peak.jpg/1280px-Rhumsiki_Peak.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Kribi_beach.jpg/1280px-Kribi_beach.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Bafut_Palace.jpg/1280px-Bafut_Palace.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/Dja_Faunal_Reserve.jpg/1280px-Dja_Faunal_Reserve.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Limbe_botanic_garden.jpg/1280px-Limbe_botanic_garden.jpg",
-    // Canada
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Toronto_-_ON_-_Toronto_Harbour_-_CN_Tower.jpg/1280px-Toronto_-_ON_-_Toronto_Harbour_-_CN_Tower.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Parliament_Hill_Ottawa.jpg/1280px-Parliament_Hill_Ottawa.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Moraine_Lake-Banff_NP.JPG/1280px-Moraine_Lake-Banff_NP.JPG",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Niagara_Falls_view.jpg/1280px-Niagara_Falls_view.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Chateau_Frontenac_Quebec_City.jpg/1280px-Chateau_Frontenac_Quebec_City.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Peggys_Cove_Lighthouse.jpg/1280px-Peggys_Cove_Lighthouse.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Notre-Dame_Basilica_Montreal.jpg/1280px-Notre-Dame_Basilica_Montreal.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Lake_Louise_2004.jpg/1280px-Lake_Louise_2004.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/Hopewell_Rocks.jpg/1280px-Hopewell_Rocks.jpg",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Capilano_Suspension_Bridge.jpg/1280px-Capilano_Suspension_Bridge.jpg"
+    "/images/monument2.jpg",
+    "/images/monument3.jpg",
+    "/images/monument5.jpg",
+    "/images/monument6.jpg"
   ]
 
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
 
-  // Rotate images every 5 minutes - Moved to top level
+  // Rotate images every 10 minutes
   useEffect(() => {
+    // Start with a random image
     setCurrentImageIndex(Math.floor(Math.random() * monumentImages.length))
+
     const interval = setInterval(() => {
       setCurrentImageIndex((prev) => (prev + 1) % monumentImages.length)
-    }, 30 * 1000) // 30 seconds
+    }, 10 * 60 * 1000) // 10 minutes
+
     return () => clearInterval(interval)
-  }, [])
+  }, [monumentImages.length])
 
   // -- EARLY RETURN AFTER HOOKS --
   if (!mounted || !isAuthenticated || !user) {
@@ -237,19 +261,27 @@ export default function PersonalizedGreeting() {
   return (
     <section className="relative overflow-hidden border-b border-gray-200 transition-all duration-1000">
       {/* Blurred Background Image with Overlay */}
-      <div className="absolute inset-0 -z-10 bg-gray-100">
-        <img
-          key={currentImageIndex} // Key forces re-render for smooth transition if we want simple cut, or remove key for crossfade if implemented
-          src={monumentImages[currentImageIndex]}
-          alt="Monument background"
-          className="w-full h-full object-cover blur-[1px] scale-105 opacity-50 transition-opacity duration-1000"
-          onError={(e) => {
-            // Fallback if a URL breaks
-            e.currentTarget.src = "/images/greeting/day1.jpg"
-          }}
-        />
+      <div className="absolute inset-0 -z-10 bg-gray-100 dark:bg-gray-950 overflow-hidden">
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={currentImageIndex}
+            src={monumentImages[currentImageIndex]}
+            alt="Monument background"
+            initial={{ opacity: 0, x: 20, scale: 1.05 }}
+            animate={{ opacity: 0.5, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -20, scale: 0.95 }}
+            transition={{ duration: 1.5, ease: "easeInOut" }}
+            className="absolute inset-0 w-full h-full object-cover blur-[0px] opacity-80 dark:opacity-50"
+            onError={(e) => {
+              const target = e.target as HTMLImageElement;
+              console.error("❌ Image load failed:", target.src);
+              // Fallback to a known valid monument if one fails
+              target.src = "/images/monument2.jpg";
+            }}
+          />
+        </AnimatePresence>
         {/* White overlay to ensure text readability */}
-        <div className="absolute inset-0 bg-white/60" />
+        <div className="absolute inset-0 bg-white/60 dark:bg-black/60" />
       </div>
 
       <div className="container relative mx-auto max-w-screen-2xl px-4 md:px-8 py-8">
@@ -261,35 +293,35 @@ export default function PersonalizedGreeting() {
               {/* Greeting Header */}
               <div className="flex items-center justify-between">
                 <div>
-                  <h1 className="text-3xl md:text-3xl font-bold text-gray-900 tracking-tight">
+                  <h1 className="text-3xl md:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
                     {timeInfo.greeting}, <span className="text-[#2ECC71]">{user.firstName || "Apprenant"}</span>
                   </h1>
-                  <p className="text-gray-500 mt-2 text-lg">
+                  <p className="text-gray-500 dark:text-gray-400 mt-2 text-lg">
                     {lang === "fr" ? "Prêt pour une nouvelle session d'apprentissage ?" : "Ready for a new learning session?"}
                   </p>
                 </div>
 
                 {/* Streak Badge */}
-                <div className="flex flex-col items-center p-3 bg-gray-50 rounded-lg border border-gray-100">
+                <div className="flex flex-col items-center p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-100 dark:border-gray-800">
                   <Flame className="h-6 w-6 text-[#2ECC71] mb-1" />
-                  <span className="font-bold text-gray-900 text-lg">{dashboardData?.daysOnPlatform || 1}</span>
-                  <span className="text-xs text-gray-500 uppercase tracking-wide">{lang === "fr" ? "Jours" : "Days"}</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-lg">{dashboardData?.daysOnPlatform || 1}</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">{lang === "fr" ? "Jours" : "Days"}</span>
                 </div>
               </div>
 
               {/* Motivational Quote - Clean minimalist style */}
               <div className="pl-4 border-l-4 border-[#2ECC71]/30">
-                <p className="text-gray-600 italic">
+                <p className="text-gray-600 dark:text-gray-300 italic">
                   "{typeof randomQuote === 'string' ? randomQuote : (lang === "fr" ? randomQuote.fr : randomQuote.en)}"
                 </p>
               </div>
             </div>
           </Card>
 
-          {/* Live Clock Card - Simplified Enterprise Style */}
-          <Card className="p-6 bg-gray-50 border border-gray-100 shadow-sm">
+          {/* Live Clock & XP Card - Simplified Enterprise Style */}
+          <Card className="p-6 bg-card border-gray-100 dark:border-gray-800 shadow-sm flex flex-col justify-between h-full">
             <div className="space-y-4">
-              <div className="flex flex-col items-start justify-center gap-1 mb-4 border-b border-gray-200 pb-4 w-full">
+              <div className="flex flex-col items-start justify-center gap-1 mb-4 border-b border-gray-200 dark:border-gray-800 pb-4 w-full">
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-gray-400" />
                   <h2 className="font-semibold text-sm text-gray-500 uppercase tracking-wide">
@@ -297,14 +329,14 @@ export default function PersonalizedGreeting() {
                   </h2>
                 </div>
                 {userLocation && (
-                  <div className="flex items-center gap-1 text-gray-900 font-medium">
+                  <div className="flex items-center gap-1 text-gray-900 dark:text-white font-medium">
                     <span>{userLocation.city}, {userLocation.country}</span>
                   </div>
                 )}
               </div>
 
               {/* Digital Clock */}
-              <div className="font-mono text-4xl font-bold text-gray-900 tracking-tight">
+              <div className="font-mono text-4xl font-bold text-gray-900 dark:text-white tracking-tight">
                 {formatTime(currentTime)}
               </div>
 
@@ -313,14 +345,26 @@ export default function PersonalizedGreeting() {
                 {formatDate(currentTime)}
               </div>
 
+              {/* XP Display */}
+              <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-800">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-gray-500 uppercase tracking-wide">
+                    {lang === "fr" ? "XP Gagnés" : "XP Earned"}
+                  </span>
+                  <span className="text-xl font-bold text-[#2ECC71]">
+                    {dashboardData?.totalXp || 0} XP
+                  </span>
+                </div>
+              </div>
+
               {/* Study Time Indicator */}
-              <div className="pt-4 mt-2">
+              <div className="pt-4 mt-2 border-t border-gray-200 dark:border-gray-800">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-xs text-gray-500 uppercase tracking-wide">
                     {lang === "fr" ? "Session d'étude" : "Study Session"}
                   </span>
                   {studySession?.targetTime && (
-                    <span className="text-xs font-medium text-gray-900">
+                    <span className="text-xs font-medium text-gray-900 dark:text-white">
                       {Math.floor(studyTimer / 60)}:{(studyTimer % 60).toString().padStart(2, '0')} / {Math.floor(studySession.targetTime / 60)} min
                     </span>
                   )}
@@ -328,14 +372,14 @@ export default function PersonalizedGreeting() {
 
                 {/* Progress Bar */}
                 {studySession?.isActive && studySession?.targetTime ? (
-                  <div className="w-full bg-gray-200 rounded-full h-1.5">
+                  <div className="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
                     <div
                       className="bg-[#2ECC71] h-1.5 rounded-full transition-all duration-500"
                       style={{ width: `${Math.max(0, ((studySession.targetTime - studyTimer) / studySession.targetTime) * 100)}%` }}
                     ></div>
                   </div>
                 ) : (
-                  <div className="text-lg font-semibold text-gray-900">
+                  <div className="text-lg font-semibold text-gray-900 dark:text-white">
                     {studySession?.totalTimeToday ?
                       `${Math.floor(studySession.totalTimeToday / (1000 * 60 * 60))}h ${Math.floor((studySession.totalTimeToday % (1000 * 60 * 60)) / (1000 * 60))}min` :
                       '0h 0min'

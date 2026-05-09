@@ -154,7 +154,7 @@ export default function AvantagesProPage() {
           }
         }
 
-        // Check if user has Pro+ subscription
+        // Check if user has Pro subscription
         try {
           const subscriptionResponse = await apiClient.get('/subscriptions/active')
           const subscriptionData = subscriptionResponse.data as any
@@ -166,8 +166,7 @@ export default function AvantagesProPage() {
           
           const userTier = subscriptionData.subscription.tier
           const isProUser = userTier && (
-            userTier.toUpperCase() === 'PRO' ||
-            userTier.toUpperCase() === 'PRO+'
+            userTier.toUpperCase() === 'PRO'
           )
           
           if (!isProUser) {
@@ -189,8 +188,7 @@ export default function AvantagesProPage() {
                     if (currentUser?.subscriptionTier) {
                       const userTier = currentUser.subscriptionTier
               const isProUser = userTier && (
-                userTier.toUpperCase() === 'PRO' ||
-                userTier.toUpperCase() === 'PRO+'
+                userTier.toUpperCase() === 'PRO'
               )
               
               if (!isProUser) {
@@ -490,7 +488,7 @@ export default function AvantagesProPage() {
               className="text-5xl md:text-7xl font-black leading-tight tracking-tighter"
               style={{ fontFamily: 'Inter, sans-serif' }}
             >
-              <span className="text-black dark:text-white">Pro+ Certifiés </span>
+              <span className="text-black dark:text-white">Pro Certifiés </span>
               <span className="text-[#2ECC71]">Formateurs</span>
             </motion.h1>
             <motion.p
@@ -501,8 +499,8 @@ export default function AvantagesProPage() {
               style={{ fontFamily: 'Inter, sans-serif' }}
             >
               {t(
-                "Accès exclusif pour les membres Pro+ pour réserver des sessions personnalisées en tête-à-tête avec des formateurs experts et certifiés.",
-                "Exclusive access for Pro+ members to book personalized 1-on-1 sessions with expert, certified trainers."
+                "Accès exclusif pour les membres Pro pour réserver des sessions personnalisées en tête-à-tête avec des formateurs experts et certifiés.",
+                "Exclusive access for Pro members to book personalized 1-on-1 sessions with expert, certified trainers."
               )}
             </motion.p>
           </div>

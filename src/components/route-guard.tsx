@@ -35,14 +35,7 @@ export function RouteGuard({
 
     // Check if user is authenticated
     if (!isAuthenticated) {
-      // Determine redirect based on the current path
-      if (pathname.startsWith('/admin')) {
-        router.replace('/admin/login')
-      } else if (pathname.startsWith('/manager')) {
-        router.replace('/manager')  // Manager login page is /manager
-      } else {
-        router.replace(redirectTo || '/connexion')  // Students go to /connexion
-      }
+      router.replace(redirectTo || '/connexion')  // Students go to /connexion
       return
     }
 
@@ -50,21 +43,8 @@ export function RouteGuard({
     if (requiredRoles.length > 0 && user) {
       const hasRequiredRole = requiredRoles.includes(user.role)
       if (!hasRequiredRole) {
-        // Redirect based on user's actual role
-        switch (user.role) {
-          case 'ADMIN':
-            router.replace('/admin')
-            break
-          case 'SENIOR_MANAGER':
-          case 'JUNIOR_MANAGER':
-            router.replace('/manager/dashboard')
-            break
-          case 'USER':
-            router.replace('/accueil')
-            break
-          default:
-            router.replace('/welcome')
-        }
+        // Don't redirect to external apps - just go to welcome
+        router.replace('/welcome')
         return
       }
     }

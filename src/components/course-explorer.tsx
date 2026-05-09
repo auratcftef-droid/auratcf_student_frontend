@@ -1,14 +1,14 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useMemo } from "react"
 import { BookOpen, Clock, Users, ArrowRight, Play } from "lucide-react"
 import Link from "next/link"
 import { useLang } from "./language-provider"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { apiClient } from "@/lib/api-client"
 import { useAuth } from "@/contexts/AuthContext"
+import { useApi } from "@/hooks/useApi"
 
 interface InProgressCourse {
   id: string
@@ -31,54 +31,24 @@ interface InProgressCourse {
 export default function CourseExplorer() {
   const { t, lang } = useLang()
   const { isAuthenticated } = useAuth()
-  const [inProgressCourses, setInProgressCourses] = useState<InProgressCourse[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: response, isLoading: loading } = useApi('/courses/enrolled?limit=8')
 
-  useEffect(() => {
-    const fetchInProgressCourses = async () => {
-      if (!isAuthenticated) {
-        setLoading(false)
-        return
-      }
-
-      try {
-        setLoading(true)
-        // Fetch enrolled courses
-        const response = await apiClient.get('/courses/enrolled?limit=8')
-        
-        if (response.success && response.data) {
-          const courses = response.data.courses || response.data || []
-          
-          // Filter for in-progress courses:
-          // 1. Courses with status STARTED, IN_PROGRESS, or ACTIVE
-          // 2. OR courses with progress >= 0 and < 100 (includes newly enrolled courses)
-          const inProgress = courses.filter((course: any) => {
-            // Check enrollment status first
-            const enrollmentStatus = course.enrollmentStatus || course.status || 'ACTIVE'
-            const isStarted = ['STARTED', 'IN_PROGRESS', 'ACTIVE'].includes(enrollmentStatus.toUpperCase())
-            
-            // Get progress from multiple sources with fallbacks
-            const progressPercentage = course.progress?.percentage || 
-                                     course.userProgress?.progressPercentage || 
-                                     course.enrollmentProgress ||
-                                     0
-            
-            // Include if: status indicates started OR progress is >= 0 and < 100
-            return isStarted || (progressPercentage >= 0 && progressPercentage < 100)
-          })
-          
-          setInProgressCourses(inProgress)
-        }
-      } catch (error) {
-        console.error('Error fetching in-progress courses:', error)
-        setInProgressCourses([])
-      } finally {
-        setLoading(false)
-      }
+  const inProgressCourses: InProgressCourse[] = useMemo(() => {
+    if (response) {
+      // The response is now the full API response object { success, data, pagination, ... }
+      const courses = response.data || response.courses || response || []
+      return courses.filter((course: any) => {
+        const enrollmentStatus = course.enrollmentStatus || course.status || 'ACTIVE'
+        const isStarted = ['STARTED', 'IN_PROGRESS', 'ACTIVE'].includes(enrollmentStatus.toUpperCase())
+        const progressPercentage = course.progress?.percentage || 
+                                 course.userProgress?.progressPercentage || 
+                                 course.enrollmentProgress ||
+                                 0
+        return isStarted || (progressPercentage >= 0 && progressPercentage < 100)
+      })
     }
-
-    fetchInProgressCourses()
-  }, [isAuthenticated])
+    return []
+  }, [response])
 
   if (!isAuthenticated) {
     return null

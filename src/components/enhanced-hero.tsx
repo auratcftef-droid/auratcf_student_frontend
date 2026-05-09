@@ -31,9 +31,6 @@ import Image from "next/image"
 
 const ambientBackgrounds = [
   "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?q=80&w=1400&auto=format&fit=crop", // Library
-  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=1400&auto=format&fit=crop", // Cafe
-  "https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?q=80&w=1400&auto=format&fit=crop", // Nature
-  "https://images.unsplash.com/photo-1519389950473-47ba0277781c?q=80&w=1400&auto=format&fit=crop"  // Modern workspace
 ]
 
 export default function EnhancedHero() {
@@ -131,12 +128,6 @@ export default function EnhancedHero() {
 
   useEffect(() => {
     setMounted(true)
-    // Change background every 30 seconds
-    const bgInterval = setInterval(() => {
-      setCurrentBackground((prev) => (prev + 1) % ambientBackgrounds.length)
-    }, 30000)
-
-    return () => clearInterval(bgInterval)
   }, [])
 
   // Fetch daily goal - REAL DATA ONLY, NO MOCK DATA

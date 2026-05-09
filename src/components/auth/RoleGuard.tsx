@@ -47,21 +47,6 @@ export default function RoleGuard({
 }
 
 // Convenience components for common use cases
-export function AdminOnly({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
-  return (
-    <RoleGuard allowedRoles={['ADMIN']} fallback={fallback}>
-      {children}
-    </RoleGuard>
-  )
-}
-
-export function ManagerOnly({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
-  return (
-    <RoleGuard allowedRoles={['JUNIOR_MANAGER', 'SENIOR_MANAGER', 'ADMIN']} fallback={fallback}>
-      {children}
-    </RoleGuard>
-  )
-}
 
 export function StudentOnly({ children, fallback }: { children: ReactNode; fallback?: ReactNode }) {
   return (

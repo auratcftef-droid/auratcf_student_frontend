@@ -266,12 +266,11 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center px-4 py-10">
-      {/* Subtle background gradient */}
+      {/* Subtle background gradient / image */}
       <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10"
+        className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-center bg-no-repeat opacity-20 dark:opacity-10"
         style={{
-          background: `radial-gradient(60% 50% at 50% 40%, rgba(16,185,129,0.06) 0%, transparent 100%)`
+          backgroundImage: "url('/images/forgotpassword.png')",
         }}
       />
 

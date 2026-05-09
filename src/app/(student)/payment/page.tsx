@@ -455,7 +455,7 @@ export default function PaymentPage() {
                 >
                   {isProcessing ? (
                     <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-black mr-2"></div>
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/20 border-t-white mr-2"></div>
                       {t("Traitement...", "Processing...")}
                     </div>
                   ) : (

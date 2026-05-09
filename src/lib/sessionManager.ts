@@ -236,6 +236,8 @@ export class SessionManager {
       // Store session metadata in regular storage
       const sessionMetadata = {
         user: sessionData.user,
+        accessToken: sessionData.accessToken,
+        refreshToken: sessionData.refreshToken,
         expiresAt: sessionData.expiresAt,
         lastActivity: sessionData.lastActivity
       }
@@ -546,7 +548,14 @@ export class SessionManager {
 
       if (!sessionData) return null
 
-      return JSON.parse(sessionData)
+      const session = JSON.parse(sessionData)
+      
+      // Inject tokens from localStorage for convenience (they are stored there by SimpleTokenStorage)
+      return {
+        ...session,
+        accessToken: localStorage.getItem('access_token') || '',
+        refreshToken: localStorage.getItem('refresh_token') || ''
+      }
     } catch (error) {
       console.error('Failed to get current session:', error)
       return null

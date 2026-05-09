@@ -47,16 +47,7 @@ export default function withAuthClient<P extends object>(
 
       // Check role requirements
       if (requiredRoles.length > 0 && !hasRole(requiredRoles)) {
-        // Redirect based on user role
-        if (user?.role === 'ADMIN') {
-          router.replace('/admin')
-        } else if (user?.role === 'SENIOR_MANAGER' || user?.role === 'JUNIOR_MANAGER') {
-          router.replace('/manager/dashboard')
-        } else if (['USER', 'STUDENT'].includes(user?.role || '')) {
-          router.replace('/home')
-        } else {
-          router.replace('/welcome')
-        }
+        router.replace('/welcome')
         return
       }
 
@@ -97,12 +88,6 @@ export default function withAuthClient<P extends object>(
 // Convenience HOCs for common use cases
 export const withStudentAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
   withAuthClient(WrappedComponent, { requiredRoles: ['STUDENT'] })
-
-export const withManagerAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
-  withAuthClient(WrappedComponent, { requiredRoles: ['JUNIOR_MANAGER', 'SENIOR_MANAGER', 'ADMIN'] })
-
-export const withAdminAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
-  withAuthClient(WrappedComponent, { requiredRoles: ['ADMIN'] })
 
 export const withPremiumAuth = <P extends object>(WrappedComponent: ComponentType<P>) =>
   withAuthClient(WrappedComponent, { requiredSubscriptionTiers: ['PREMIUM', 'PRO'] })

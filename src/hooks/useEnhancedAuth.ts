@@ -22,6 +22,7 @@ export interface UseAuthReturn {
   logout: () => Promise<void>
   checkRole: (allowedRoles: string[]) => boolean
   redirectBasedOnRole: () => void
+  getRedirectPath: (userRole: string) => string
 }
 
 export const useEnhancedAuth = (): UseAuthReturn => {
@@ -187,13 +188,10 @@ export const useEnhancedAuth = (): UseAuthReturn => {
         router.replace('/home')
         break
       case 'ADMIN':
-        console.log('Redirecting admin to /admin')
-        router.replace('/admin')
-        break
       case 'SENIOR_MANAGER':
       case 'JUNIOR_MANAGER':
-        console.log('Redirecting manager to /manager/dashboard')
-        router.replace('/manager/dashboard')
+        console.log('Non-student role detected, not redirecting from student app')
+        router.replace('/welcome')
         break
       default:
         console.log('Unknown role, redirecting to /')
@@ -208,10 +206,9 @@ export const useEnhancedAuth = (): UseAuthReturn => {
       case 'STUDENT':
         return '/home'
       case 'ADMIN':
-        return '/admin'
       case 'SENIOR_MANAGER':
       case 'JUNIOR_MANAGER':
-        return '/manager/dashboard'
+        return '/welcome'
       default:
         return '/'
     }
@@ -260,7 +257,8 @@ export const useRoleProtection = (allowedRoles: string[], redirectTo: string = '
             break
           case 'SENIOR_MANAGER':
           case 'JUNIOR_MANAGER':
-            router.push('/manager/dashboard')
+          case 'ADMIN':
+            router.push('/welcome')
             break
           default:
             router.push('/')

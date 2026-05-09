@@ -10,6 +10,7 @@ import { useLang } from "@/components/language-provider"
 import { apiClient } from "@/lib/api-client"
 import Image from "next/image"
 import { useAuth } from "@/contexts/AuthContext"
+import { useApi } from "@/hooks/useApi"
 
 interface Simulation {
   id: string
@@ -35,7 +36,6 @@ export default function TCFTEFSimulationPage() {
   const { user } = useAuth()
   const [selectedLevel, setSelectedLevel] = useState<string>("all")
   const [selectedCategory, setSelectedCategory] = useState<string>("all")
-  const [simulations, setSimulations] = useState<Simulation[]>([])
   const [activeTab, setActiveTab] = useState<"epreuve" | "simulation">("epreuve")
   
   const heroImages = useMemo(() => [
@@ -52,23 +52,12 @@ export default function TCFTEFSimulationPage() {
     return () => clearInterval(id)
   }, [heroImages.length])
 
-  // Fetch simulations from backend
-  useEffect(() => {
-    const fetchSimulations = async () => {
-      try {
-        const response = await apiClient.get('/content-management/management?contentType=SIMULATION')
-        if ((response as any).success) {
-          const content = (response as any).data?.content || []
-          setSimulations(Array.isArray(content) ? content : [])
-        }
-      } catch (error) {
-        console.error('Error fetching simulations:', error)
-        setSimulations([])
-      }
-    }
-
-    fetchSimulations()
-  }, [])
+  const { data: simRes } = useApi('/content-management/management?contentType=SIMULATION')
+  const simulations = useMemo<Simulation[]>(() => {
+    if (!simRes) return []
+    const content = (simRes as any)?.content || []
+    return Array.isArray(content) ? content : []
+  }, [simRes])
 
   // Filter simulations based on active tab
   const filteredSimulations = useMemo(() => {

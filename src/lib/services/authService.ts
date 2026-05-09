@@ -77,6 +77,24 @@ class AuthService {
   }
 
   /**
+   * Check if a student account exists by email
+   */
+  async checkAccountExistence(email: string): Promise<{ exists: boolean; loginMethod?: 'GOOGLE' | 'PASSWORD' }> {
+    try {
+      const response = await apiClient.get<any>(`/auth/check-account?email=${encodeURIComponent(email)}`)
+      if (response.success && response.data) {
+        return { 
+          exists: response.data.exists, 
+          loginMethod: response.data.loginMethod 
+        }
+      }
+      return { exists: false }
+    } catch (error) {
+      return { exists: false }
+    }
+  }
+
+  /**
    * Traditional email/password login
    */
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
@@ -93,11 +111,15 @@ class AuthService {
         this.currentUser = user
         this.notifyAuthStateListeners(this.currentUser)
 
-        // Store tokens
+        // Store tokens using consistent keys
         if (typeof window !== 'undefined') {
+          localStorage.setItem('access_token', tokens.accessToken)
+          localStorage.setItem('refresh_token', tokens.refreshToken)
+          localStorage.setItem('user', JSON.stringify(user))
+          
+          // Legacy keys for backward compatibility (optional but safer for now)
           localStorage.setItem('accessToken', tokens.accessToken)
           localStorage.setItem('refreshToken', tokens.refreshToken)
-          localStorage.setItem('user', JSON.stringify(user))
         }
 
         return { success: true, data: { user, tokens } }
@@ -161,10 +183,12 @@ class AuthService {
    */
   async signInWithGoogle(): Promise<AuthResponse> {
     try {
-      // Step 1: Authenticate with Firebase
-      const firebaseResult = await signInWithGoogle()
+      // Step 1: Authenticate with Firebase using redirect
+      // This will navigate away from the page
+      const { signInWithGoogle: firebaseSignIn } = await import('../firebase')
+      const firebaseResult = await firebaseSignIn()
 
-      if (!firebaseResult.success || !firebaseResult.user) {
+      if (!firebaseResult.success) {
         return {
           success: false,
           error: {
@@ -174,41 +198,11 @@ class AuthService {
         }
       }
 
-      // Step 2: Get ID token from Firebase
-      const idToken = await firebaseResult.user.getIdToken()
-
-      // Step 3: Send to backend for verification and user creation/login
-      const response = await apiClient.post<{ user: User; tokens: AuthTokens }>('/auth/social/google', {
-        idToken,
-        email: firebaseResult.user.email,
-        firstName: firebaseResult.user.displayName?.split(' ')[0] || '',
-        lastName: firebaseResult.user.displayName?.split(' ').slice(1).join(' ') || '',
-        profileImage: firebaseResult.user.photoURL
-      })
-
-      if (response.success && response.data) {
-        this.currentUser = response.data.user
-        this.notifyAuthStateListeners(this.currentUser)
-
-        // Store tokens
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('accessToken', response.data.tokens.accessToken)
-          localStorage.setItem('refreshToken', response.data.tokens.refreshToken)
-          localStorage.setItem('user', JSON.stringify(response.data.user))
-        }
-      }
-
-      return {
-        success: response.success,
-        data: response.data,
-        error: response.error
-      } as AuthResponse
+      // Redirect initiated successfully
+      return { success: true } as AuthResponse
     } catch (error: any) {
       console.error('Google sign-in error:', error)
-
-      // Sign out from Firebase on error
       await signOutUser()
-
       return {
         success: false,
         error: {
@@ -242,11 +236,15 @@ class AuthService {
         this.currentUser = response.data.data.user
         this.notifyAuthStateListeners(this.currentUser)
 
-        // Store tokens
+        // Store tokens using consistent keys
         if (typeof window !== 'undefined') {
+          localStorage.setItem('access_token', response.data.data.tokens.accessToken)
+          localStorage.setItem('refresh_token', response.data.data.tokens.refreshToken)
+          localStorage.setItem('user', JSON.stringify(response.data.data.user))
+          
+          // Legacy keys
           localStorage.setItem('accessToken', response.data.data.tokens.accessToken)
           localStorage.setItem('refreshToken', response.data.data.tokens.refreshToken)
-          localStorage.setItem('user', JSON.stringify(response.data.data.user))
         }
       }
 
@@ -273,6 +271,8 @@ class AuthService {
 
       // Clear local storage
       if (typeof window !== 'undefined') {
+        localStorage.removeItem('access_token')
+        localStorage.removeItem('refresh_token')
         localStorage.removeItem('accessToken')
         localStorage.removeItem('refreshToken')
         localStorage.removeItem('user')

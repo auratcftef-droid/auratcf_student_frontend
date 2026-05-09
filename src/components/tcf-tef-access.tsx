@@ -5,7 +5,7 @@ import type React from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Lock, Crown, AlertTriangle } from "lucide-react"
+import { Lock, Crown, AlertTriangle, Wallet } from "lucide-react"
 import { useLanguage } from "@/components/language-provider"
 import { useRouter } from "next/navigation"
 import { useSubscriptionAccess } from "@/components/subscription-access"
@@ -81,7 +81,7 @@ export default function TCFTEFAccess({ level, children, contentType = "paper", c
         <CardContent className="p-6">
           <div className="flex items-center space-x-3 mb-4">
             <div className="w-12 h-12 bg-orange-500/10 rounded-full flex items-center justify-center">
-              <Crown className="w-6 h-6 text-orange-500" />
+              <Wallet className="w-6 h-6 text-orange-500" />
             </div>
             <div>
               <h3 className="text-lg font-semibold text-white">
@@ -89,8 +89,8 @@ export default function TCFTEFAccess({ level, children, contentType = "paper", c
               </h3>
               <p className="text-gray-300 text-sm">
                 {t(
-                  `Les ${contentType === "paper" ? "sujets" : contentType === "correction" ? "corrections" : "simulations"} TCF/TEF ${level} nécessitent un abonnement Premium ou Pro+`,
-                  `TCF/TEF ${level} ${contentType === "paper" ? "papers" : contentType === "correction" ? "corrections" : "simulations"} require Premium or Pro+ subscription`,
+                  `Les ${contentType === "paper" ? "sujets" : contentType === "correction" ? "corrections" : "simulations"} TCF/TEF ${level} nécessitent un abonnement Premium ou Pro`,
+                  `TCF/TEF ${level} ${contentType === "paper" ? "papers" : contentType === "correction" ? "corrections" : "simulations"} require Premium or Pro subscription`,
                 )}
               </p>
             </div>
@@ -106,14 +106,14 @@ export default function TCFTEFAccess({ level, children, contentType = "paper", c
               </div>
               <div>• {t("Premium", "Premium")}: A1-B2 + TCF/TEF B2-C2</div>
               <div>
-                • {t("Pro+", "Pro+")}: {t("Accès complet A1-C2", "Full access A1-C2")}
+                • {t("Pro", "Pro")}: {t("Accès complet A1-C2", "Full access A1-C2")}
               </div>
             </div>
           </div>
 
           <div className="flex items-center justify-between">
             <Badge variant="outline" className="bg-orange-500/10 text-orange-400 border-orange-500/20">
-              <Crown className="w-4 h-4 mr-2" />
+              <Wallet className="w-4 h-4 mr-2" />
               {t("Premium requis", "Premium required")}
             </Badge>
             <Button onClick={() => router.push("/abonnement")} className="bg-orange-600 hover:bg-orange-700 text-white">

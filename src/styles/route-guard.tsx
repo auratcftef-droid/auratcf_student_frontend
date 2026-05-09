@@ -60,7 +60,8 @@ export function RouteGuard({
             router.replace('/manager/dashboard')
             break
           case 'USER':
-            router.replace('/accueil')
+          case 'STUDENT':
+            router.replace('/home')
             break
           default:
             router.replace('/welcome')

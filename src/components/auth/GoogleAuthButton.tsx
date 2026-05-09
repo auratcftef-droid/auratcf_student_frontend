@@ -84,10 +84,23 @@ export default function GoogleAuthButton({
         // Store tokens if provided
         if (data.data.tokens) {
           if (typeof window !== 'undefined') {
+            localStorage.setItem('access_token', data.data.tokens.accessToken)
+            localStorage.setItem('refresh_token', data.data.tokens.refreshToken)
+            // Keep legacy keys for compatibility during transition
             localStorage.setItem('accessToken', data.data.tokens.accessToken)
             localStorage.setItem('refreshToken', data.data.tokens.refreshToken)
+            
             if (data.data.user) {
-              localStorage.setItem('user', JSON.stringify(data.data.user))
+              const userStr = JSON.stringify(data.data.user)
+              localStorage.setItem('user', userStr)
+              // Also store in session-specific keys if needed
+              const role = data.data.user.role?.toLowerCase() || 'user'
+              localStorage.setItem(`tcf_tef_${role}_session`, JSON.stringify({
+                user: data.data.user,
+                accessToken: data.data.tokens.accessToken,
+                refreshToken: data.data.tokens.refreshToken,
+                lastActivity: Date.now()
+              }))
             }
           }
         }

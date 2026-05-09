@@ -72,7 +72,7 @@ export default function Snapshot() {
         ])
         
         if (dashboardResponse.success && dashboardResponse.data) {
-          setDashboardData(dashboardResponse.data)
+          setDashboardData(dashboardResponse.data as any)
         }
         
         if (achievementsResponse.success && achievementsResponse.data) {
@@ -148,14 +148,14 @@ export default function Snapshot() {
 
       const fetchSimulationData = async () => {
         try {
-          const response = await apiClient.get('/simulations/free-attempts/count')
+          const response = await apiClient.get('/users/quotas')
           if (response.success && response.data) {
-            const data = response.data
+            const quota = (response.data as any).TCF_TEF_SIMULATIONS;
             setSimData({
-              remaining: data.remainingSimulations === -1 ? Infinity : data.remainingSimulations || 0,
-              total: data.maxSimulations === -1 ? Infinity : data.maxSimulations || 5,
-              tier: data.subscriptionTier || 'FREE',
-              daysRemaining: data.daysRemaining
+              remaining: quota?.limit === 99999 ? Infinity : quota?.remaining || 0,
+              total: quota?.limit === 99999 ? Infinity : quota?.limit || 0,
+              tier: quota?.tier || 'FREE',
+              daysRemaining: undefined
             })
           }
         } catch (error) {

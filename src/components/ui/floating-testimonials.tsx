@@ -40,12 +40,12 @@ const testimonials = [
 
 export function FloatingTestimonials() {
     return (
-        <section className="relative w-full h-[800px] overflow-hidden bg-slate-50 dark:bg-gray-950 flex flex-col items-center justify-center py-20">
+        <section className="relative w-full overflow-hidden bg-slate-50 dark:bg-gray-950 flex flex-col items-center justify-center py-20">
             {/* Background */}
             <div className="absolute inset-0">
-                <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-70 dark:opacity-20" />
-                <div className="absolute inset-0 bg-gradient-to-b from-white via-transparent to-white/80 dark:from-gray-950 dark:via-transparent dark:to-gray-950/80" />
-                <div className="absolute inset-0 z-10 w-full h-full opacity-30 dark:opacity-15">
+                <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-70 dark:opacity-10" />
+                <div className="absolute inset-0 bg-gradient-to-b from-slate-50 via-transparent to-slate-50/80 dark:from-gray-950 dark:via-transparent dark:to-gray-950/80" />
+                <div className="absolute inset-0 z-10 w-full h-full opacity-20 dark:opacity-5">
                     <FloatingPaths position={1} className="text-emerald-500" />
                     <FloatingPaths position={-1} className="text-emerald-700" />
                 </div>
@@ -60,60 +60,21 @@ export function FloatingTestimonials() {
                 </p>
             </div>
 
-            <div className="relative z-20 w-full h-full max-w-7xl mx-auto pointer-events-none">
-                {testimonials.map((t, i) => (
-                    <FloatingCard key={i} testimonial={t} index={i} Total={testimonials.length} />
-                ))}
+            <div className="relative z-20 w-full max-w-7xl mx-auto pointer-events-auto px-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 justify-items-center">
+                    {testimonials.map((t, i) => (
+                        <FloatingCard key={i} testimonial={t} index={i} Total={testimonials.length} />
+                    ))}
+                </div>
             </div>
         </section>
     )
 }
 
 function FloatingCard({ testimonial, index, Total }: { testimonial: any, index: number, Total: number }) {
-    const [mounted, setMounted] = useState(false)
-    const [config, setConfig] = useState({
-        x: 0,
-        y: 0,
-        duration: 20,
-        delay: 0
-    })
-
-    useEffect(() => {
-        // Reduced range slightly to keep cards more centered
-        setConfig({
-            x: Math.random() * 70 - 35,
-            y: Math.random() * 50 - 25,
-            duration: 18 + Math.random() * 10, // Slower duration for smoothness
-            delay: index * ((15 + Math.random() * 10) / Total)
-        })
-        setMounted(true)
-    }, [index, Total])
-
-    if (!mounted) return null
-
     return (
-        <motion.div
-            className="absolute left-1/2 top-1/2 w-64 md:w-80 bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl border border-emerald-100/50 dark:border-emerald-900/30 p-5 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] pointer-events-auto cursor-pointer hover:shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:hover:shadow-[0_8px_30px_rgb(0,0,0,0.5)]"
-            initial={{
-                x: `${config.x}vw`,
-                y: `${config.y}vh`,
-                opacity: 0,
-                scale: 0.8
-            }}
-            animate={{
-                x: [`${config.x}vw`, `${config.x + (Math.random() * 15 - 7.5)}vw`, `${config.x - (Math.random() * 15 - 7.5)}vw`, `${config.x}vw`],
-                y: [`${config.y}vh`, `${config.y + (Math.random() * 15 - 7.5)}vh`, `${config.y - (Math.random() * 15 - 7.5)}vh`, `${config.y}vh`],
-                opacity: [0, 1, 1, 1, 0],
-                scale: [0.8, 1, 1, 0.8]
-            }}
-            transition={{
-                duration: config.duration,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: config.delay,
-                times: [0, 0.2, 0.5, 0.8, 1]
-            }}
-            whileHover={{ scale: 1.05, zIndex: 50, transition: { duration: 0.3 } }}
+        <div
+            className="w-full max-w-sm bg-white dark:bg-gray-800 backdrop-blur-xl border border-emerald-100/50 dark:border-emerald-900/30 p-5 rounded-2xl shadow-sm dark:shadow-none hover:shadow-md transition-shadow duration-300 pointer-events-auto cursor-pointer"
         >
             <div className="flex items-center gap-4 mb-3">
                 <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-emerald-100 dark:border-emerald-800 shadow-sm">
@@ -125,6 +86,7 @@ function FloatingCard({ testimonial, index, Total }: { testimonial: any, index: 
                 </div>
             </div>
             <p className="text-slate-600 dark:text-gray-300 text-sm italic leading-relaxed">&quot;{testimonial.quote}&quot;</p>
-        </motion.div>
+        </div>
     )
 }
+

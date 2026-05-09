@@ -55,24 +55,32 @@ export default function LoginPage() {
 
   // Helper function to get redirect path based on user role
   const getRedirectPathForRole = (userRole: string) => {
-    switch (userRole) {
-      case 'USER':
-      case 'STUDENT':
-        return '/home'
-      case 'ADMIN':
-        return '/admin'
-      case 'SENIOR_MANAGER':
-      case 'JUNIOR_MANAGER':
-        return '/manager'
-      default:
-        return '/home'
+    // Student app only handles students
+    if (['USER', 'STUDENT'].includes(userRole)) {
+      return '/home'
     }
+    return '/connexion'
   }
 
   const t = (fr: string, en: string) => (lang === "fr" ? fr : en)
 
   // Set client mounted state and hasAccount cookie when user visits login page
   useEffect(() => {
+    // 1. Instant check: If authenticated student, go home. If admin/manager, show error.
+    if (isAuthenticated && user) {
+      const userRole = user.role
+      if (['USER', 'STUDENT'].includes(userRole)) {
+        console.log("Student already authenticated, redirecting to home");
+        router.push("/home");
+      } else {
+        // Admin/Manager trying to access student section - show error, don't redirect
+        console.log("Non-student role on student login page:", userRole);
+        setError(t("Utilisateur existant", "User exists"));
+        // Clear auth to prevent confusion - force them to login on correct section
+        authService.logout().catch(() => {});
+      }
+    }
+
     setClientMounted(true)
     if (typeof document !== 'undefined') {
       document.cookie = 'hasAccount=1; path=/'; // User is attempting to login (has an account)
@@ -84,7 +92,7 @@ export default function LoginPage() {
     }, 100)
 
     return () => clearTimeout(timer)
-  }, [])
+  }, [isAuthenticated, user, router])
 
   // Handle traditional login
   const handleLogin = async (e: React.FormEvent) => {
@@ -111,17 +119,17 @@ export default function LoginPage() {
         const userData = result.user
         if (userData && userData.role) {
           if (!['USER', 'STUDENT'].includes(userData.role)) {
-            console.log('⚠️ Student login page: Non-student role detected:', userData.role)
-            setError(t("Cette page est réservée aux étudiants. Veuillez utiliser la page de connexion appropriée.", "This page is for students only. Please use the appropriate login page."))
+            console.log('Student login page: Non-student role detected:', userData.role)
+            setError(t("Utilisateur existant", "User exists"))
             setIsLoading(false)
             return
           }
 
           setSuccess(t("Connexion réussie! Redirection...", "Login successful! Redirecting..."))
           setShowSuccessMessage(true)
-          console.log(`✅ Student login successful for ${userData.email} with role ${userData.role}`)
+          console.log(`Student login successful for ${userData.email} with role ${userData.role}`)
 
-          console.log('🔄 Redirecting to /home...')
+          console.log('Redirecting to /home...')
           setTimeout(() => {
             setShowSuccessMessage(false)
             router.push('/home')
@@ -155,12 +163,20 @@ export default function LoginPage() {
 
   // Handle Google login
   const handleGoogleLogin = async () => {
-    setIsLoading(true)
-    setError("")
-    setSuccess("")
+    // 1. Instant check: If authenticated, go home immediately
+    if (isAuthenticated && user) {
+      console.log("Session active, redirecting home directly");
+      router.push("/home");
+      return;
+    }
+
+    setIsLoading(true);
+    setError("");
+    setSuccess("");
 
     try {
-      if (typeof window !== 'undefined') {
+      // Only clear if no valid session to avoid unnecessary resets
+      if (typeof window !== 'undefined' && !isAuthenticated) {
         localStorage.removeItem('auth')
         localStorage.removeItem('role')
         localStorage.removeItem('user_id')
@@ -170,13 +186,25 @@ export default function LoginPage() {
         document.cookie = 'user_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'
         document.cookie = 'user_subscription_tier=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;'
       }
+
       const result = await signInWithGoogle()
 
       if (result.success) {
+        const userData = result.user
+
+        // Check if user is a student before redirecting
+        if (userData && userData.role && !['USER', 'STUDENT'].includes(userData.role)) {
+          console.log('Student login page: Non-student role detected:', userData.role)
+          setError(t("Utilisateur existant", "User exists"))
+          setIsLoading(false)
+          // Clear auth to prevent confusion
+          authService.logout().catch(() => {})
+          return
+        }
+
         const successMessage = t("Connexion Google réussie! Redirection...", "Google login successful! Redirecting...")
         setSuccess(successMessage)
 
-        const userData = result.user
         const redirectPath = '/home'
 
         console.log(`Google login successful for ${userData?.email}, redirecting to ${redirectPath}`)
@@ -240,7 +268,7 @@ export default function LoginPage() {
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"
           style={{
-            backgroundImage: "url('https://i.ibb.co/dJxBbFks/brandasset.png')",
+            backgroundImage: "url('/images/login.png')",
           }}
         />
         {/* Light overlay for text readability */}
@@ -263,12 +291,6 @@ export default function LoginPage() {
             transition={{ duration: 0.8, delay: 0.2 }}
             className="text-center"
           >
-            <AuraLogo
-              className="h-40 w-auto mx-auto drop-shadow-2xl mb-6"
-              width={2000}
-              height={600}
-              priority
-            />
             <h2 className="text-3xl font-bold tracking-tight text-white mb-3">
               {t("Révolutionnez l'apprentissage avec l'IA", "Revolutionize Learning with AI")}
             </h2>
@@ -325,8 +347,8 @@ export default function LoginPage() {
         />
 
         {/* Mobile logo (shown only on small screens) */}
-        <div className="mb-6 flex items-center gap-3 lg:hidden">
-          <AuraLogo className="h-10 w-auto" width={300} height={90} priority />
+        <div className="mb-8 flex items-center gap-3 lg:hidden">
+          <AuraLogo className="h-32 w-auto" width={500} height={150} priority />
         </div>
 
         {/* Back to home */}
@@ -346,7 +368,13 @@ export default function LoginPage() {
           className="mx-auto w-full max-w-sm space-y-6"
         >
           {/* Header */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 flex flex-col items-center sm:items-start">
+            <AuraLogo
+              className="h-48 w-auto mb-8 hidden lg:block"
+              width={900}
+              height={270}
+              priority
+            />
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               {t("Bon retour", "Welcome back")}
             </h1>

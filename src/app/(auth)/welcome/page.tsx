@@ -530,6 +530,46 @@ function EditorialSection({ t, badge, title, description, secondaryText, imageSr
 }
 
 /* ═══════════════════════════════════════════════════════════════
+   ROTATING TEXT ANIMATION
+   ═══════════════════════════════════════════════════════════════ */
+function RotatingText({ t }: { t: (fr: string, en: string) => string }) {
+  const [index, setIndex] = useState(0)
+
+  const wordsFr = ["plateforme AURA.CM", "expertise pédagogique", "technologie d'IA"]
+  const wordsEn = ["AURA.CM platform", "pedagogical expertise", "AI technology"]
+  // t is just returning the appropriate string based on active language
+  const words = [
+    t(wordsFr[0], wordsEn[0]),
+    t(wordsFr[1], wordsEn[1]),
+    t(wordsFr[2], wordsEn[2])
+  ]
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIndex((prev) => (prev + 1) % words.length)
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [words.length])
+
+  return (
+    <span className="inline-flex w-full sm:w-auto h-auto relative overflow-hidden align-bottom">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={index}
+          initial={{ y: 40, opacity: 0, rotateX: -90 }}
+          animate={{ y: 0, opacity: 1, rotateX: 0 }}
+          exit={{ y: -40, opacity: 0, rotateX: 90 }}
+          transition={{ duration: 0.6, ease: "easeInOut" }}
+          className="inline-block origin-center"
+        >
+          {words[index]}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  )
+}
+
+/* ═══════════════════════════════════════════════════════════════
    MAIN PAGE COMPONENT
    ═══════════════════════════════════════════════════════════════ */
 
@@ -547,7 +587,7 @@ export default function WelcomePage() {
 
   useEffect(() => { setMounted(true) }, [])
   useEffect(() => {
-    if (user) router.replace("/accueil")
+    if (user) router.replace("/home")
   }, [user, router])
 
   useEffect(() => {
@@ -639,35 +679,35 @@ export default function WelcomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: [0.25, 0.1, 0.25, 1] }}
           >
-            <h1 className="text-3xl sm:text-4xl md:text-5xl xl:text-6xl font-medium text-white leading-[1.1] tracking-tight mb-8 drop-shadow-lg">
-              <span className="block overflow-hidden">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl xl:text-5xl font-medium text-white leading-[1.2] tracking-tight mb-8 drop-shadow-lg">
+              <span className="block overflow-hidden pb-1">
                 <motion.span
                   initial={{ y: "100%" }}
                   animate={{ y: 0 }}
                   transition={{ duration: 0.7, ease: [0.33, 1, 0.68, 1], delay: 0.1 }}
                   className="block"
                 >
-                  {t("Réussissez vos examens TCF & TEF", "Succeed in your TCF & TEF exams")}
+                  {t("Réussissez Vos Examens TCF & TEF", "Succeed In Your TCF & TEF Exams")}
                 </motion.span>
               </span>
-              <span className="block overflow-hidden">
+              <span className="block overflow-hidden pb-1">
                 <motion.span
-                  initial={{ y: "100%" }}
+                  initial={{ y: 0 }}
                   animate={{ y: 0 }}
                   transition={{ duration: 0.7, ease: [0.33, 1, 0.68, 1], delay: 0.2 }}
                   className="block"
                 >
-                  {t("avec l'excellence de notre", "with the excellence of our")}
+                  {t("Avec L'Excellence De Notre", "With The Excellence Of Our")}
                 </motion.span>
               </span>
-              <span className="block overflow-hidden">
+              <span className="block overflow-hidden pb-2">
                 <motion.span
-                  initial={{ y: "100%" }}
+                  initial={{ y: 0 }}
                   animate={{ y: 0 }}
                   transition={{ duration: 0.7, ease: [0.33, 1, 0.68, 1], delay: 0.3 }}
-                  className="block text-emerald-400"
+                  className="block text-emerald-400 font-semibold"
                 >
-                  {t("plateforme AURA.CM", "AURA.CM platform")}
+                  {t("Plateforme AURA.CA", "Platform AURA.CA")}
                 </motion.span>
               </span>
             </h1>
@@ -984,37 +1024,37 @@ export default function WelcomePage() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-12 gap-y-16">
             <div className="text-center md:text-left">
-              <p className="text-6xl md:text-7xl font-bold text-gray-900 dark:text-white mb-4 tracking-tighter leading-none">
+              <p className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-2 tracking-tighter leading-none">
                 5.000
               </p>
-              <p className="text-sm uppercase tracking-widest font-semibold text-gray-500">
+              <p className="text-xs uppercase tracking-widest font-semibold text-gray-500">
                 {t("Apprenants", "Students")}
               </p>
             </div>
             <div className="text-center md:text-left">
               <div className="flex items-baseline justify-center md:justify-start gap-2">
-                <span className="text-3xl font-bold text-gray-400 dark:text-gray-600">{">"}</span>
-                <p className="text-6xl md:text-7xl font-bold text-gray-900 dark:text-white mb-4 tracking-tighter leading-none">
+                <span className="text-xl font-bold text-gray-400 dark:text-gray-600">{">"}</span>
+                <p className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-2 tracking-tighter leading-none">
                   200
                 </p>
               </div>
-              <p className="text-sm uppercase tracking-widest font-semibold text-gray-500">
+              <p className="text-xs uppercase tracking-widest font-semibold text-gray-500">
                 {t("Tuteurs certifiés", "Certified Tutors")}
               </p>
             </div>
             <div className="text-center md:text-left">
-              <p className="text-6xl md:text-7xl font-bold text-gray-900 dark:text-white mb-4 tracking-tighter leading-none">
+              <p className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-2 tracking-tighter leading-none">
                 50.000
               </p>
-              <p className="text-sm uppercase tracking-widest font-semibold text-gray-500">
+              <p className="text-xs uppercase tracking-widest font-semibold text-gray-500">
                 {t("Cours complétés", "Courses Completed")}
               </p>
             </div>
             <div className="text-center md:text-left">
-              <p className="text-6xl md:text-7xl font-bold text-gray-900 dark:text-white mb-4 tracking-tighter leading-none">
+              <p className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-2 tracking-tighter leading-none">
                 10.000
               </p>
-              <p className="text-sm uppercase tracking-widest font-semibold text-gray-500">
+              <p className="text-xs uppercase tracking-widest font-semibold text-gray-500">
                 {t("Heures de pratique", "Practice Hours")}
               </p>
             </div>
