@@ -611,7 +611,7 @@ class ApiClient {
     return this.get<{ user: User; isValid: boolean }>('/auth/verify')
   }
 
-  // Streaming AI Chat
+  // Streaming AI Chat (adapted to non-streaming backend endpoint)
   async streamMessage(params: {
     message: string,
     chatId?: string,
@@ -621,61 +621,38 @@ class ApiClient {
     onError?: (err: any) => void
   }) {
     const { message, chatId, context, onToken, onComplete, onError } = params;
-    let finalChatId = chatId;
-    const cleanUrl = 'ai-chat/message/stream';
-    const apiUrl = this.client.defaults.baseURL || '';
-    const fullUrl = apiUrl.endsWith('/') ? `${apiUrl}${cleanUrl}` : `${apiUrl}/${cleanUrl}`;
 
     try {
-      const response = await fetch(fullUrl, {
-        method: 'POST', // Use POST for streaming to handle large contexts
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.accessToken}`,
-          'X-Device-Id': getDeviceId()
-        },
-        body: JSON.stringify({ message, chatId, context })
+      // Use non-streaming endpoint since streaming route doesn't exist
+      const response = await this.client.post('/ai-chat/message', {
+        message,
+        chatId,
+        context
+      }, {
+        headers: { 'X-Device-Id': getDeviceId() }
       });
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+      const responseData = response.data;
+      if (!responseData.success) {
+        throw new Error(responseData.error?.message || 'AI chat failed');
       }
 
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error('ReadableStream not supported');
+      const data = responseData.data;
+      const fullMessage = data.message || '';
+      const returnedChatId = data.chatId;
 
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const dataStr = line.replace('data: ', '').trim();
-            try {
-              const data = JSON.parse(dataStr);
-              if (data.token) {
-                onToken(data.token);
-              }
-              if (data.chatId) {
-                finalChatId = data.chatId;
-              }
-            } catch (e) {
-              console.warn('Failed to parse SSE data:', dataStr);
-            }
-          }
-        }
+      // Simulate streaming by sending small chunks
+      const chunkSize = 3; // characters per chunk for typewriter effect
+      for (let i = 0; i < fullMessage.length; i += chunkSize) {
+        const chunk = fullMessage.slice(i, i + chunkSize);
+        onToken(chunk);
+        // Small delay to create streaming effect (adjustable)
+        await new Promise(resolve => setTimeout(resolve, 10));
       }
-      
-      if (onComplete) onComplete(finalChatId || undefined);
-    } catch (err) {
-      console.error('Streaming error:', err);
+
+      if (onComplete) onComplete(returnedChatId || chatId || undefined);
+    } catch (err: any) {
+      console.error('AI chat error:', err);
       if (onError) onError(err);
     }
   }

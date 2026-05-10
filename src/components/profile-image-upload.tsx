@@ -37,9 +37,9 @@ export default function ProfileImageUpload({
       return
     }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error(t("L'image doit faire moins de 5MB", "Image must be less than 5MB"))
+    // Validate file size (max 15MB)
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error(t("L'image doit faire moins de 15MB", "Image must be less than 15MB"))
       return
     }
 
@@ -96,7 +96,7 @@ export default function ProfileImageUpload({
         }
         
         onImageChange?.(finalImageUrl)
-        toast.success(t("Image de profil mise à jour", "Profile image updated"))
+        toast.success(t("Photo de profil mise à jour avec succès", "Profile picture updated successfully"))
       } else {
         throw new Error((response as any)?.error?.message || 'Upload failed')
       }
@@ -177,7 +177,7 @@ export default function ProfileImageUpload({
       />
 
       <p className="text-xs text-muted-foreground text-center">
-        {t("JPG, PNG ou GIF. Max 5MB", "JPG, PNG or GIF. Max 5MB")}
+        {t("JPG, PNG ou GIF. Max 15MB", "JPG, PNG or GIF. Max 15MB")}
       </p>
     </div>
   )

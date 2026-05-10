@@ -62,11 +62,18 @@ export default function AIChatPage() {
 
   const conversations = useMemo<Conversation[]>(() => {
     if (!historyRes) return []
-    const historyData = Array.isArray(historyRes) ? historyRes : (historyRes as any)?.conversations || []
-    
+    // useApi returns full response: { success, data, message }
+    const historyData = Array.isArray(historyRes)
+      ? historyRes
+      : Array.isArray((historyRes as any)?.data)
+        ? (historyRes as any).data
+        : (historyRes as any)?.conversations || []
+
     return historyData.map((conv: any) => {
-      const lastMessage = conv.lastMessage || conv.messages?.[conv.messages.length - 1]?.content || ''
-      const lastMessageRole = conv.lastMessageRole || conv.messages?.[conv.messages.length - 1]?.role || 'assistant'
+      const messages = conv.messages || []
+      const lastMsg = messages[messages.length - 1]
+      const lastMessage = lastMsg?.content || conv.title || ''
+      const lastMessageRole = lastMsg?.role || 'assistant'
 
       return {
         id: conv.id || conv.chatId || '',
@@ -296,17 +303,20 @@ export default function AIChatPage() {
           border: none !important;
         }
         .chat-background {
-          background-image: url('/images/chat-bg.png');
+          background-color: #efeae2;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
           background-repeat: repeat;
-          background-size: 400px;
-          opacity: 0.05;
+          background-size: 256px 256px;
+          opacity: 0.6;
           position: absolute;
           inset: 0;
           z-index: 0;
           pointer-events: none;
         }
         .dark .chat-background {
-          opacity: 0.03;
+          background-color: #0f1419;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+          opacity: 0.4;
         }
       `}</style>
       
