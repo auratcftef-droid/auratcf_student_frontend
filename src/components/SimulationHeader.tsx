@@ -8,6 +8,7 @@ import { getComprehensiveProfilePictureUrl } from '@/lib/utils/profilePicture';
 import { useSharedData } from '@/components/shared-data-provider';
 import { useLanguage } from '@/components/language-provider';
 import { ArrowLeft, Mic, Globe } from 'lucide-react';
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface SimulationHeaderProps {
   currentPage?: 'dashboard' | 'booking' | 'results' | 'voice' | 'usage' | 'documents';
@@ -52,7 +53,7 @@ export function SimulationHeader({ currentPage = 'dashboard', type = 'voice' }: 
   const profileImageUrl = dbProfileImage?.trim()
     ? (dbProfileImage.startsWith('http') || dbProfileImage.startsWith('//')
       ? dbProfileImage
-      : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
+      : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
     : getComprehensiveProfilePictureUrl(actualUser?.email || userProfile?.email || '', '');
 
   const userName = actualUser?.firstName && actualUser?.lastName

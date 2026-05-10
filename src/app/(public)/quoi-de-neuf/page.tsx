@@ -11,6 +11,7 @@ import SiteHeader from "@/components/site-header"
 import { useAuth } from "@/contexts/AuthContext"
 import apiClient from "@/lib/api-client"
 import { getComprehensiveProfilePictureUrl } from "@/lib/utils/profilePicture"
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 const EmojiPicker = dynamic(() => import("emoji-picker-react"), { ssr: false })
 
@@ -126,7 +127,7 @@ export default function QuoiDeNeufPage() {
       ? process.env.NEXT_PUBLIC_API_URL.replace('/api', '')
       : typeof window !== 'undefined' && window.location.hostname !== 'localhost'
         ? `https://${window.location.hostname}`
-        : 'http://localhost:3003'
+        : getSocketUrl()
     
     if (url.startsWith('/uploads')) return `${apiBaseUrl}${url}`
     if (url.startsWith('/')) return `${apiBaseUrl}${url}`

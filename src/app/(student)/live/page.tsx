@@ -30,6 +30,7 @@ import { toast } from "sonner"
 import Link from "next/link"
 import { getComprehensiveProfilePictureUrl } from "@/lib/utils/profilePicture"
 import apiClient from "@/lib/api-client"
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 const sessionTypeColors = {
   workshop: "#2ECC71",
@@ -485,11 +486,11 @@ export default function LivePage() {
         return profileImage // Already absolute URL
       } else if (profileImage.startsWith('/uploads') || profileImage.startsWith('/')) {
         // Relative URL - convert to absolute
-        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
+        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()
         return `${backendUrl}${profileImage.startsWith('/') ? '' : '/'}${profileImage}`
       } else {
         // No leading slash - assume it's a relative path
-        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
+        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()
         return `${backendUrl}/uploads/${profileImage}`
       }
     }

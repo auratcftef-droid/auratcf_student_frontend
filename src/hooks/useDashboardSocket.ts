@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext'; // Adjusted import path to match project structure
 import io, { Socket } from 'socket.io-client';
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface Achievement {
     id: string;
@@ -31,7 +32,7 @@ export const useDashboardSocket = () => {
 
         // Initialize socket connection
         // Ensure we use the correct URL from environment or default
-        const socketUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003';
+        const socketUrl = process.env.NEXT_PUBLIC_API_URL || getSocketUrl();
         // Remove /api if it's part of the URL as socket.io usually connects to root
         const baseUrl = socketUrl.replace(/\/api$/, '');
 

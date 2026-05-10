@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 export async function GET(request: NextRequest) {
   try {
@@ -6,7 +7,7 @@ export async function GET(request: NextRequest) {
     const queryString = searchParams.toString()
     
     // Call backend upcoming sessions API
-    const backendUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'}/live-sessions/upcoming${queryString ? `?${queryString}` : ''}`
+    const backendUrl = `${process.env.NEXT_PUBLIC_API_URL || getBackendUrl()}/live-sessions/upcoming${queryString ? `?${queryString}` : ''}`
     
     const response = await fetch(backendUrl, {
       method: 'GET',

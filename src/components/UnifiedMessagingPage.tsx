@@ -35,6 +35,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { formatDistanceToNow, format } from 'date-fns'
 import { fr, enUS } from 'date-fns/locale'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface UnifiedMessagingPageProps {
   preSelectedContact?: Contact | null
@@ -434,7 +435,7 @@ export default function UnifiedMessagingPage({
       }
 
       console.log('📤 Sending message to:', selectedContact.email)
-      const response = await fetch('http://localhost:3003/api/messages', {
+      const response = await fetch(`${getBackendUrl()}/messages`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -555,7 +556,7 @@ export default function UnifiedMessagingPage({
       formData.append('type', 'audio')
 
       console.log('📤 Sending voice message to:', selectedContact.email)
-      const response = await fetch('http://localhost:3003/api/messages/upload', {
+      const response = await fetch(`${getBackendUrl()}/messages/upload`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -831,7 +832,7 @@ export default function UnifiedMessagingPage({
         if (!token) return
         
         console.log('🟢 Sending presence update: User is online')
-        await fetch('http://localhost:3003/api/messages/presence', {
+        await fetch(`${getBackendUrl()}/messages/presence`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -860,7 +861,7 @@ export default function UnifiedMessagingPage({
             JSON.stringify({ userId: user.id, isOnline: false })
           ], { type: 'application/json' })
           navigator.sendBeacon(
-            'http://localhost:3003/api/messages/presence-offline',
+            `${getBackendUrl()}/messages/presence-offline`,
             payload
           )
         } catch {}
@@ -900,7 +901,7 @@ export default function UnifiedMessagingPage({
           
           // Mark each message as read
           for (const msg of unreadMessages) {
-            await fetch(`http://localhost:3003/api/messages/${msg.id}/read`, {
+            await fetch(`${getBackendUrl()}/messages/${msg.id}/read`, {
               method: 'PUT',
               headers: {
                 'Content-Type': 'application/json',

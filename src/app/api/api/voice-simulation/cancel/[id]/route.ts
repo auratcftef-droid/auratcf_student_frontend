@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 export async function DELETE(
   request: NextRequest,
@@ -17,7 +18,7 @@ export async function DELETE(
       }, { status: 400 });
     }
     
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003';
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || getSocketUrl();
     const authHeader = request.headers.get('authorization') || '';
     
     console.log('🗑️ Frontend API route: Canceling simulation:', {

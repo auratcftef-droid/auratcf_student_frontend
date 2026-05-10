@@ -33,6 +33,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { formatDistanceToNow, format } from 'date-fns'
 import { fr, enUS } from 'date-fns/locale'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface MessengerOverlayProps {
   isOpen: boolean
@@ -395,7 +396,7 @@ export default function MessengerOverlay({
       formData.append('type', 'audio')
 
       console.log('📤 Sending voice message to:', selectedContact.email)
-      const response = await fetch('http://localhost:3003/api/messages/upload', {
+      const response = await fetch(`${getBackendUrl()}/messages/upload`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -520,7 +521,7 @@ export default function MessengerOverlay({
   // Handle delete message
   const handleDeleteMessage = useCallback(async (messageId: string, deleteForEveryone = false) => {
     try {
-      const response = await fetch(`http://localhost:3003/api/messages/${messageId}`, {
+      const response = await fetch(`${getBackendUrl()}/messages/${messageId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -584,7 +585,7 @@ export default function MessengerOverlay({
         if (!token) return
         
         console.log('🟢 Sending presence update: User is online')
-        await fetch('http://localhost:3003/api/messages/presence', {
+        await fetch(`${getBackendUrl()}/messages/presence`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -615,7 +616,7 @@ export default function MessengerOverlay({
             JSON.stringify({ userId: user.id, isOnline: false })
           ], { type: 'application/json' })
           navigator.sendBeacon(
-            'http://localhost:3003/api/messages/presence-offline',
+            `${getBackendUrl()}/messages/presence-offline`,
             payload
           )
         } catch {}

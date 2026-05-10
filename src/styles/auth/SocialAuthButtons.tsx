@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface SocialAuthButtonsProps {
   onSuccess?: () => void
@@ -29,7 +30,7 @@ export default function SocialAuthButtons({
       setLoading(provider)
       
       // Send to backend for verification and user creation
-      const response = await fetch(`${(typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL) || 'http://localhost:3003/api'}/auth/social/${provider}`, {
+      const response = await fetch(`${(typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL) || getBackendUrl()}/auth/social/${provider}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

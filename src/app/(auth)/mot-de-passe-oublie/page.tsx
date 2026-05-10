@@ -11,6 +11,7 @@ import { useLang } from "@/components/language-provider"
 import { AlertCircle, CheckCircle, Mail, Phone, Eye, EyeOff, ArrowLeft, KeyRound, ShieldCheck, Lock } from "lucide-react"
 import AuraLogo from "@/components/aura-logo"
 import { motion, AnimatePresence } from "framer-motion"
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 type Step = 1 | 2 | 3 | 4
 type RecoveryMethod = 'email' | 'phone' | null
@@ -100,7 +101,7 @@ export default function ForgotPasswordPage() {
     setError("")
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003'}/api/auth/forgot-password`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || getSocketUrl()}/api/auth/forgot-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -142,7 +143,7 @@ export default function ForgotPasswordPage() {
     setError("")
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003'}/api/auth/verify-reset-code`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || getSocketUrl()}/api/auth/verify-reset-code`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -200,7 +201,7 @@ export default function ForgotPasswordPage() {
     setError("")
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003'}/api/auth/reset-password`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || getSocketUrl()}/api/auth/reset-password`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -233,7 +234,7 @@ export default function ForgotPasswordPage() {
     setError("")
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003'}/api/auth/resend-reset-code`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || getSocketUrl()}/api/auth/resend-reset-code`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

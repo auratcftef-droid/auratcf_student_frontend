@@ -23,6 +23,7 @@ import Image from 'next/image';
 import { toast } from 'sonner';
 import { useLanguage } from '@/components/language-provider';
 import { apiClient } from '@/lib/api-client';
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface ImmigrationSimulation {
   id: string;
@@ -1104,7 +1105,7 @@ function ImmigrationSimulationRoomContent() {
   const userProfileImageUrl = dbProfileImage && dbProfileImage.trim() !== ''
     ? (dbProfileImage.startsWith('http') || dbProfileImage.startsWith('//')
       ? dbProfileImage
-      : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
+      : `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()}${dbProfileImage.startsWith('/') ? '' : '/'}${dbProfileImage}`)
     : getComprehensiveProfilePictureUrl(userEmail, '');
 
   // Format elapsed time

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { getComprehensiveProfilePictureUrl } from "@/lib/utils/profilePicture"
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface ChatMessage {
   id?: string
@@ -95,7 +96,7 @@ export default function AIChatPage() {
       if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) {
         return profileImage
       }
-      const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
+      const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()
       return `${backendUrl}${profileImage.startsWith('/') ? '' : '/'}${profileImage}`
     }
     return getComprehensiveProfilePictureUrl(userData?.email || '', '')

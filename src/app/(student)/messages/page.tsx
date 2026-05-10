@@ -40,6 +40,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { formatDistanceToNow, format } from 'date-fns'
 import { fr, enUS } from 'date-fns/locale'
+import { getBackendOrigin } from '@/lib/utils/backendUrl'
 
 export default function StudentMessagesPage() {
   const router = useRouter()
@@ -907,10 +908,10 @@ export default function StudentMessagesPage() {
     let cleanPath = profileImage.replace(/^\/+/, '') // Remove leading slashes
     if (cleanPath.startsWith('uploads/')) {
       // If it already has uploads/ prefix, don't add another one
-      return `http://localhost:3003/${cleanPath}`
+      return `${getBackendOrigin()}/${cleanPath}`
       } else {
       // If it doesn't have uploads/ prefix, add it
-      return `http://localhost:3003/uploads/${cleanPath}`
+      return `${getBackendOrigin()}/uploads/${cleanPath}`
     }
   }
 

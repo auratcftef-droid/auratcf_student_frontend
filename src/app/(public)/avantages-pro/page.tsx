@@ -22,6 +22,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { getComprehensiveProfilePictureUrl } from "@/lib/utils/profilePicture"
 import SiteHeader from "@/components/site-header"
 import Image from "next/image"
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface Manager {
   id: string
@@ -286,11 +287,11 @@ export default function AvantagesProPage() {
                         return profileImg // Already absolute URL
                       } else if (profileImg.startsWith('/uploads') || profileImg.startsWith('/')) {
                         // Relative URL - convert to absolute
-                        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
+                        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()
                         return `${backendUrl}${profileImg.startsWith('/') ? '' : '/'}${profileImg}`
                       } else {
                         // No leading slash - assume it's a relative path
-                        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
+                        const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()
                         return `${backendUrl}/uploads/${profileImg}`
                       }
                     })()

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Call backend AI service
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003'}/api/ai/generate-questions`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || getSocketUrl()}/api/ai/generate-questions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

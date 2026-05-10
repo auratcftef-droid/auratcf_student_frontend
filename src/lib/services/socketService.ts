@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 // Socket.IO service for real-time messaging
 class SocketService {
@@ -21,7 +22,7 @@ class SocketService {
     this.user = user;
 
     // Initialize Socket.IO connection
-    this.socket = io(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003', {
+    this.socket = io(process.env.NEXT_PUBLIC_API_URL || getSocketUrl(), {
           auth: {
         userId: user.id,
         userRole: user.role,

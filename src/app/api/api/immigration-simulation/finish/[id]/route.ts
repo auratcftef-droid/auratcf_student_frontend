@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 export async function POST(
   request: NextRequest,
@@ -15,7 +16,7 @@ export async function POST(
       }, { status: 400 });
     }
     
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3003';
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || getSocketUrl();
     const token = request.nextUrl.searchParams.get('token');
     const authHeader = token 
       ? `Bearer ${token}` 

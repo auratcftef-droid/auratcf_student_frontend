@@ -7,6 +7,7 @@ import { Upload, X, User } from "lucide-react"
 import { useLang } from "@/components/language-provider"
 import { apiClient } from "@/lib/api-client"
 import { toast } from "sonner"
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface ProfileImageUploadProps {
   currentImage?: string
@@ -76,11 +77,11 @@ export default function ProfileImageUpload({
       let finalImageUrl = imageUrl
       if (imageUrl && !imageUrl.startsWith('http')) {
         if (imageUrl.startsWith('/uploads')) {
-          finalImageUrl = `http://localhost:3003${imageUrl}`
+          finalImageUrl = `${getBackendOrigin()}${imageUrl}`
         } else if (imageUrl.startsWith('/')) {
-          finalImageUrl = `http://localhost:3003${imageUrl}`
+          finalImageUrl = `${getBackendOrigin()}${imageUrl}`
         } else {
-          finalImageUrl = `http://localhost:3003/uploads/${imageUrl}`
+          finalImageUrl = `${getBackendOrigin()}/uploads/${imageUrl}`
         }
       }
 

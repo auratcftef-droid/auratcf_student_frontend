@@ -6,6 +6,7 @@ import { auth } from '@/lib/firebase'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-react'
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 interface GoogleAuthButtonProps {
   onSuccess?: () => void
@@ -50,8 +51,8 @@ export default function GoogleAuthButton({
       
       // Get API URL - check both client and server side
       const apiUrl = typeof window !== 'undefined'
-        ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
-        : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3003/api'
+        ? (window as any).__NEXT_PUBLIC_API_URL__ || process.env.NEXT_PUBLIC_API_URL || getBackendUrl()
+        : process.env.NEXT_PUBLIC_API_URL || getBackendUrl()
       
       console.log('🔍 Google Auth - API URL:', apiUrl)
       console.log('🔍 Google Auth - Sending request to:', `${apiUrl}/auth/social/google`)

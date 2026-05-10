@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch"
 import { useAuth } from "@/hooks/useAuth"
 import { toast } from "sonner"
 import {
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
   MessageCircle,
   Send,
   Users,
@@ -81,7 +82,7 @@ export default function ChatRoom() {
     if (!user) return
 
     // Initialize socket connection
-    const newSocket = io((typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL) || 'http://localhost:3003', {
+    const newSocket = io((typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL) || getSocketUrl(), {
       transports: ['websocket', 'polling']
     })
 

@@ -29,6 +29,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { getComprehensiveProfilePictureUrl } from "@/lib/utils/profilePicture"
 import SiteHeader from "@/components/site-header"
 import Image from "next/image"
+import { getBackendUrl, getBackendOrigin, getSocketUrl } from '@/lib/utils/backendUrl'
 
 // Type definitions
 interface TutorProfile {
@@ -105,7 +106,7 @@ export default function MarketplacePage() {
     ? (() => {
         const img = user.profileImage || ''
         if (img.startsWith('http')) return img
-        return `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'}${img.startsWith('/') ? '' : '/'}${img}`
+        return `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()}${img.startsWith('/') ? '' : '/'}${img}`
       })()
     : user?.email
       ? getComprehensiveProfilePictureUrl(user.email, '')
@@ -246,11 +247,11 @@ export default function MarketplacePage() {
                     return profileImg // Already absolute URL
                   } else if (profileImg.startsWith('/uploads') || profileImg.startsWith('/')) {
                     // Relative URL - convert to absolute
-                    const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
+                    const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()
                     return `${backendUrl}${profileImg.startsWith('/') ? '' : '/'}${profileImg}`
                   } else {
                     // No leading slash - assume it's a relative path
-                    const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:3003'
+                    const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || getSocketUrl()
                     return `${backendUrl}/uploads/${profileImg}`
                   }
                 })()
