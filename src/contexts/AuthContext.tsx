@@ -4,6 +4,9 @@ import React, { createContext, useContext, useEffect, useState, ReactNode } from
 import { useRouter } from 'next/navigation'
 import { apiClient } from '@/lib/api-client'
 import { SessionManager } from '@/lib/sessionManager'
+import { signInWithGoogle as firebaseSignIn } from '@/lib/firebase'
+import { authService } from '@/lib/services/authService'
+import { getDeviceId } from '@/lib/device-id'
 
 export interface User {
   id: string
@@ -246,8 +249,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setLoading(true)
       setError(null)
-      const { signInWithGoogle: firebaseSignIn } = await import('@/lib/firebase')
-      const { authService } = await import('@/lib/services/authService')
       const result = await firebaseSignIn()
 
       if (result.success && result.user) {
@@ -258,7 +259,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const check = await authService.checkAccountExistence(firebaseUser.email || '')
         console.log(`🔍 Account check for ${firebaseUser.email}: exists=${check.exists}`)
 
-        const { getDeviceId } = await import('@/lib/device-id')
         const deviceId = getDeviceId()
         
         // 2. Authenticate/Register with backend
