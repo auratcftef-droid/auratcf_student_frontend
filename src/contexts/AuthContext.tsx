@@ -255,13 +255,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const firebaseUser = result.user
         const idToken = await firebaseUser.getIdToken()
         
-        // 1. Pre-check account existence (as requested)
         const check = await authService.checkAccountExistence(firebaseUser.email || '')
-        console.log(`🔍 Account check for ${firebaseUser.email}: exists=${check.exists}`)
+        console.log(`Account check for ${firebaseUser.email}: exists=${check.exists}`)
 
         const deviceId = getDeviceId()
         
-        // 2. Authenticate/Register with backend
         const response = await apiClient.post<any>('/auth/social/google', {
           idToken,
           email: firebaseUser.email,

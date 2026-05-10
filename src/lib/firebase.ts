@@ -49,6 +49,17 @@ export const signInWithGoogle = async () => {
       user: result.user
     }
   } catch (error: any) {
+    if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+      return {
+        success: false,
+        cancelled: true,
+        error: {
+          code: error.code,
+          message: error.message
+        }
+      }
+    }
+
     console.error('Google sign-in error:', error)
 
     return {
