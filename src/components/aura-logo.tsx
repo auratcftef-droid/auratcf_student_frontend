@@ -76,7 +76,7 @@ export default function AuraLogo({
         className="dark:hidden"
         priority={priority}
         onError={() => setImageError(true)}
-        style={{ filter: 'none', height: '190%', width: 'auto', objectFit: 'contain' }}
+        style={{ filter: 'none', height: '100%', width: 'auto', objectFit: 'contain' }}
       />
       <Image
         src="/logo/whiteaura.png"

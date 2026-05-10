@@ -7,7 +7,7 @@ import { useTheme } from "@/components/theme-provider"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
-import { Sun, Moon, ChevronRight, ChevronDown, Award, Users, BookOpen, Headphones } from "lucide-react"
+import { Sun, Moon, ChevronRight, ChevronDown, Award, Users, BookOpen, Headphones, Menu, X } from "lucide-react"
 import Image from "next/image"
 import AuraLogo from "@/components/aura-logo"
 import StudentTestimonials from "@/components/student-testimonials"
@@ -581,6 +581,7 @@ export default function WelcomePage() {
   const { user } = useAuth()
   const [scrolled, setScrolled] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const t = (fr: string, en: string) => (lang === "fr" ? fr : en)
   const cycleTheme = () => setTheme(theme === "light" ? "dark" : "light")
@@ -601,16 +602,16 @@ export default function WelcomePage() {
       <ScrollProgressIndicator lang={lang} />
 
       {/* ─── HEADER ─── */}
-      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm shadow-sm py-2" : "bg-transparent py-4"}`}>
-        <div className={`container mx-auto max-w-screen-2xl px-6 sm:px-8 md:px-12 lg:px-16 flex items-center justify-between transition-all duration-300 ${scrolled ? "h-[100px] md:h-[130px]" : "h-[90px] md:h-[120px]"}`}>
-          <div className="flex items-center h-full">
+      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled || mobileMenuOpen ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm shadow-sm py-2" : "bg-transparent py-3 md:py-4"}`}>
+        <div className={`container mx-auto max-w-screen-2xl px-4 sm:px-6 md:px-12 lg:px-16 flex items-center justify-between transition-all duration-300 ${scrolled ? "h-[64px] md:h-[130px]" : "h-[72px] md:h-[120px]"}`}>
+          <div className="flex min-w-0 items-center h-full">
             {/* Logo — 30% larger, consistent across dark/light themes */}
             <AuraLogo
-              className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[90px] md:h-[120px] max-w-[260px] md:max-w-[340px]" : "h-[80px] md:h-[110px] max-w-[240px] md:max-w-[320px]"}`}
+              className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[52px] max-w-[150px] md:h-[120px] md:max-w-[340px]" : "h-[56px] max-w-[160px] md:h-[110px] md:max-w-[320px]"}`}
               width={600}
               height={180}
               priority={true}
-              variant={scrolled ? "auto" : "white"}
+              variant={scrolled || mobileMenuOpen ? "auto" : "white"}
             />
           </div>
 
@@ -635,7 +636,7 @@ export default function WelcomePage() {
             })}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               aria-label="Language"
               className={`hidden md:inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold uppercase transition-all duration-300 rounded ${scrolled ? "border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
@@ -651,12 +652,57 @@ export default function WelcomePage() {
               {mounted && (theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />)}
             </button>
             <Link href="/connexion">
-              <Button className="font-bold px-8 py-6 text-sm uppercase tracking-wide transition-all duration-300 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+              <Button className="font-bold px-4 py-3 sm:px-6 md:px-8 md:py-6 text-xs sm:text-sm uppercase tracking-wide transition-all duration-300 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
                 {t("Connexion", "Login")}
               </Button>
             </Link>
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded border md:hidden ${scrolled || mobileMenuOpen ? "border-gray-200 text-slate-900 dark:border-gray-700 dark:text-white" : "border-white/30 text-white"}`}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <div className="border-t border-gray-200 bg-white/95 px-4 py-4 shadow-lg backdrop-blur-sm dark:border-gray-800 dark:bg-gray-950/95 md:hidden">
+            <nav className="grid gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+              {[
+                { href: "/apropos", label: t("À propos", "About") },
+                { href: "/confidentiality", label: t("Confidentialité", "Privacy") },
+                { href: "/conditions", label: t("Conditions", "Terms") },
+                { href: "/inscription", label: t("Inscription", "Sign up") }
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-lg px-3 py-3 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-4 flex items-center gap-2">
+              <button
+                aria-label="Language"
+                className="inline-flex h-10 flex-1 items-center justify-center rounded border border-gray-200 text-xs font-bold uppercase text-slate-900 dark:border-gray-700 dark:text-white"
+                onClick={() => setLang?.(lang === "fr" ? "en" : "fr")}
+              >
+                {lang.toUpperCase()}
+              </button>
+              <button
+                aria-label="Switch theme"
+                className="inline-flex h-10 flex-1 items-center justify-center rounded border border-gray-200 text-slate-900 dark:border-gray-700 dark:text-white"
+                onClick={cycleTheme}
+              >
+                {mounted && (theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />)}
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* ─── HERO — Zuyd: dark bg, massive text left, photo right ── */}
