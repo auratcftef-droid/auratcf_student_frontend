@@ -50,7 +50,6 @@ const SiteHeader = React.memo(function SiteHeader() {
     { href: "/achievements", label: t("nav.achievements"), icon: Trophy },
     { href: "/avantages-pro", label: t("Live 1 on 1", "Live 1 on 1"), icon: Video },
     { href: "/abonnement", label: "Abonnement", icon: CreditCard },
-    { href: "/profil", label: "Profil", icon: User },
   ], [t])
 
   const isActive = useCallback((href: string) => pathname === href, [pathname])
