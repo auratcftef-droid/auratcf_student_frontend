@@ -105,7 +105,7 @@ export default function SignupPage() {
   useEffect(() => {
     // 1. Instant check: If authenticated, go home immediately
     if (isAuthenticated && user) {
-      console.log("🚀 User already authenticated, redirecting to home");
+      console.log("User already authenticated, redirecting to home");
       router.push("/home");
     }
   }, [isAuthenticated, user, router])
@@ -187,7 +187,7 @@ export default function SignupPage() {
   const handleGoogleSignup = async () => {
     // 1. Instant check: If authenticated, go home immediately
     if (isAuthenticated && user) {
-      console.log("🚀 Session active, redirecting home directly");
+      console.log("Session active, redirecting home directly");
       router.push("/home");
       return;
     }
@@ -203,7 +203,16 @@ export default function SignupPage() {
         setSuccess(t("Inscription Google réussie! Redirection...", "Google signup successful! Redirecting..."))
         router.push('/home')
       } else {
-        setError(result.error || t("Erreur d'inscription Google", "Google signup error"))
+        if ((result as any).cancelled || result.error === 'google_popup_cancelled') {
+          setError(t("Le processus d'inscription a été interrompu.", "The sign-up process was interrupted."))
+          return
+        }
+
+        setError(
+          result.error === 'google_login_interrupted'
+            ? t("Le processus d'inscription a été interrompu.", "The sign-up process was interrupted.")
+            : result.error || t("Erreur d'inscription Google", "Google signup error")
+        )
       }
     } catch (err: any) {
       setError(err.message || t("Erreur d'inscription Google", "Google signup error"))
@@ -311,11 +320,6 @@ export default function SignupPage() {
           }}
         />
 
-        {/* Mobile logo */}
-        <div className="mb-8 flex items-center gap-3 lg:hidden">
-          <AuraLogo className="h-16 w-auto" width={500} height={150} priority />
-        </div>
-
         {/* Back to home */}
         <div className="absolute top-6 right-6">
           <Button variant="ghost" size="sm" asChild className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
@@ -335,7 +339,7 @@ export default function SignupPage() {
           {/* Header */}
           <div className="space-y-1.5 flex flex-col items-center sm:items-start">
             <AuraLogo
-              className="h-32 w-auto mb-8 hidden lg:block"
+              className="h-24 sm:h-28 lg:h-32 w-auto mb-6 lg:mb-8"
               width={1200}
               height={360}
               priority

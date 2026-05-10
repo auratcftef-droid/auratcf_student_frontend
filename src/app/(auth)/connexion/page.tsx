@@ -210,6 +210,12 @@ export default function LoginPage() {
         console.log(`Google login successful for ${userData?.email}, redirecting to ${redirectPath}`)
         router.push(redirectPath)
       } else {
+        if ((result as any).cancelled || result.error === 'google_popup_cancelled') {
+          setError(t("Le processus de connexion a été interrompu.", "The sign-in process was interrupted."))
+          setIsLoading(false)
+          return
+        }
+
         let errorMessage = result.error || t("Erreur de connexion Google", "Google login error")
 
         if (result.error?.includes('user_not_found') || result.error?.includes('account_not_found')) {
@@ -221,6 +227,11 @@ export default function LoginPage() {
           errorMessage = t(
             "Échec de l'authentification Google. Assurez-vous d'avoir un compte AURA.CA avant de vous connecter avec Google.",
             "Google authentication failed. Make sure you have an AURA.CA account before signing in with Google."
+          )
+        } else if (result.error?.includes('google_login_interrupted')) {
+          errorMessage = t(
+            "Le processus de connexion a été interrompu.",
+            "The sign-in process was interrupted."
           )
         } else if (result.error) {
           errorMessage = translateApiError(result.error, lang === 'fr' ? 'fr' : 'en', 'student')
@@ -346,11 +357,6 @@ export default function LoginPage() {
           }}
         />
 
-        {/* Mobile logo (shown only on small screens) */}
-        <div className="mb-8 flex items-center gap-3 lg:hidden">
-          <AuraLogo className="h-32 w-auto" width={500} height={150} priority />
-        </div>
-
         {/* Back to home */}
         <div className="absolute top-6 right-6">
           <Button variant="ghost" size="sm" asChild className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
@@ -370,7 +376,7 @@ export default function LoginPage() {
           {/* Header */}
           <div className="space-y-1.5 flex flex-col items-center sm:items-start">
             <AuraLogo
-              className="h-48 w-auto mb-8 hidden lg:block"
+              className="h-24 sm:h-28 lg:h-48 w-auto mb-6 lg:mb-8"
               width={900}
               height={270}
               priority

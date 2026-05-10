@@ -42,7 +42,7 @@ googleProvider.addScope('profile')
 // Google Auth Functions
 export const signInWithGoogle = async () => {
   try {
-    console.log('🌟 Starting Google Auth Popup Flow...');
+    console.log('Starting Google Auth Popup Flow...');
     const result = await signInWithPopup(auth, googleProvider)
     return {
       success: true,

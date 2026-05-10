@@ -247,9 +247,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const signInWithGoogle = async () => {
     try {
-      setLoading(true)
       setError(null)
       const result = await firebaseSignIn()
+
+      if ((result as any).cancelled) {
+        return { success: false, cancelled: true, error: 'google_popup_cancelled' } as any
+      }
 
       if (result.success && result.user) {
         const firebaseUser = result.user
@@ -290,13 +293,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           return { success: false, error: message }
         }
       } else {
-        return { success: false, error: 'Firebase authentication failed' }
+        return { success: false, error: 'google_login_interrupted' }
       }
     } catch (error: any) {
       setError(error.message || 'Google login failed')
       return { success: false, error: error.message }
-    } finally {
-      setLoading(false)
     }
   }
 
