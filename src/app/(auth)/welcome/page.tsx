@@ -607,7 +607,7 @@ export default function WelcomePage() {
           <div className="flex min-w-0 items-center h-full">
             {/* Logo — 30% larger, consistent across dark/light themes */}
             <AuraLogo
-              className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[52px] max-w-[150px] md:h-[120px] md:max-w-[340px]" : "h-[56px] max-w-[160px] md:h-[110px] md:max-w-[320px]"}`}
+              className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[68px] max-w-[195px] md:h-[156px] md:max-w-[442px]" : "h-[73px] max-w-[208px] md:h-[143px] md:max-w-[416px]"}`}
               width={600}
               height={180}
               priority={true}

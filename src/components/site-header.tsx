@@ -42,6 +42,7 @@ const SiteHeader = React.memo(function SiteHeader() {
     { href: "/live", label: t("nav.live"), icon: Video },
     { href: "/test-niveau", label: t("Test de niveau", "Placement Test"), icon: FileText },
     { href: "/quoi-de-neuf", label: t("Actualités", "News"), icon: Wifi },
+    { href: "/profil", label: t("Mon Profil", "My Profile"), icon: User },
   ], [t])
 
   const secondaryLinks = useMemo(() => [
@@ -80,7 +81,7 @@ const SiteHeader = React.memo(function SiteHeader() {
           aria-label="Accueil"
         >
           <AuraLogo
-            className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[48px] sm:h-[56px] md:h-[70px] max-w-[150px] sm:max-w-[180px] md:max-w-[280px]" : "h-[56px] sm:h-[64px] md:h-[100px] max-w-[170px] sm:max-w-[210px] md:max-w-[340px]"}`}
+            className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[68px] max-w-[195px] md:h-[156px] md:max-w-[442px]" : "h-[73px] max-w-[208px] md:h-[143px] md:max-w-[416px]"}`}
             width={600}
             height={180}
             priority={true}
