@@ -503,7 +503,7 @@ export default function LoginPage() {
           {/* Terms */}
           <p className="text-center text-xs text-slate-400">
             {t("En vous connectant, vous acceptez nos", "By signing in, you agree to our")}{" "}
-            <Link href="/cgu" className="underline underline-offset-2 hover:text-slate-600 dark:hover:text-slate-300">
+            <Link href="/conditions" className="underline underline-offset-2 hover:text-slate-600 dark:hover:text-slate-300">
               {t("Conditions", "Terms")}
             </Link>{" "}
             {t("et", "and")}{" "}
