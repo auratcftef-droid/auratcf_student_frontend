@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useLang } from "@/components/language-provider"
+import { useTheme } from "@/components/theme-provider"
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -9,8 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Eye, EyeOff, AlertCircle, CheckCircle, ArrowRight } from "lucide-react"
-import AuraLogo from "@/components/aura-logo"
+import { Eye, EyeOff, AlertCircle, CheckCircle, ArrowRight, Sun, Moon } from "lucide-react"
+import NextImage from "next/image"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
 import { authService } from "@/lib/services/authService"
@@ -20,12 +21,14 @@ import { motion, AnimatePresence } from "framer-motion"
 
 export default function SignupPage() {
   const { lang } = useLang()
+  const { theme, setTheme } = useTheme()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
   const router = useRouter()
+  const cycleTheme = () => setTheme(theme === "light" ? "dark" : "light")
 
   // Testimonials carousel
   const [testimonialIndex, setTestimonialIndex] = useState(0)
@@ -310,7 +313,7 @@ export default function SignupPage() {
       {/* ═══════════════════════════════════════════════════ */}
       {/* RIGHT PANEL — Signup Form */}
       {/* ═══════════════════════════════════════════════════ */}
-      <div className="relative flex min-h-screen flex-col justify-center bg-white dark:bg-slate-950 p-4 sm:p-8">
+      <div className="relative flex min-h-screen flex-col justify-center bg-white dark:bg-slate-950 pt-16 pb-10 px-4 sm:px-8 sm:pt-20 overflow-y-auto">
         {/* Subtle radial background */}
         <div
           aria-hidden
@@ -321,7 +324,15 @@ export default function SignupPage() {
         />
 
         {/* Back to home */}
-        <div className="absolute top-6 right-6">
+        <div className="absolute top-6 right-6 z-10 flex items-center gap-2">
+          <button
+            type="button"
+            aria-label="Switch theme"
+            className="inline-flex h-9 w-9 items-center justify-center rounded border border-slate-200 text-slate-600 transition-all duration-300 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            onClick={cycleTheme}
+          >
+            {theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
           <Button variant="ghost" size="sm" asChild className="text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
             <Link href="/">
               {t("Accueil", "Home")}
@@ -334,20 +345,34 @@ export default function SignupPage() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="mx-auto w-full max-w-sm space-y-5"
+          className="mx-auto w-full max-w-sm space-y-3 sm:space-y-5"
         >
           {/* Header */}
-          <div className="space-y-1.5 flex flex-col items-center sm:items-start">
-            <AuraLogo
-              className="h-24 sm:h-28 lg:h-32 w-auto mb-6 lg:mb-8"
-              width={1200}
-              height={360}
-              priority
-            />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="flex flex-col items-center mt-4">
+            <div className="relative h-[80px] sm:h-[96px] w-full max-w-sm mx-auto overflow-hidden flex items-center justify-center">
+              <NextImage
+                src="/logo/logo-dark.png"
+                alt="AURA.CM Logo"
+                width={900}
+                height={270}
+                className="dark:hidden h-[80px] sm:h-[96px] w-auto max-w-[280px] sm:max-w-[320px]"
+                priority
+                style={{ filter: 'none', transform: 'scale(2.8)', transformOrigin: '50% center' }}
+              />
+              <NextImage
+                src="/logo/whiteaura.png"
+                alt="AURA.CM Logo"
+                width={900}
+                height={270}
+                className="hidden dark:block h-[80px] sm:h-[96px] w-auto max-w-[280px] sm:max-w-[320px]"
+                priority
+                style={{ filter: 'none' }}
+              />
+            </div>
+            <h1 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-center">
               {t("Créer un compte", "Create an account")}
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               {t("Rejoignez AURA.CA et commencez votre parcours", "Join AURA.CA and start your journey")}
             </p>
           </div>
@@ -372,7 +397,7 @@ export default function SignupPage() {
           <Button
             type="button"
             variant="outline"
-            className="w-full h-11 text-sm font-medium border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="w-full h-8 sm:h-11 text-xs sm:text-sm font-medium border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             onClick={handleGoogleSignup}
             disabled={isLoading}
           >
@@ -388,10 +413,10 @@ export default function SignupPage() {
           </div>
 
           {/* Registration Form */}
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <form onSubmit={handleSubmit} className="space-y-2.5 sm:space-y-3.5">
             {/* Name fields */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+              <div className="space-y-1">
                 <Label htmlFor="firstName" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                   {t("Prénom", "First name")}
                 </Label>
@@ -400,11 +425,11 @@ export default function SignupPage() {
                   value={formData.firstName}
                   onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                   placeholder={t("Votre prénom", "First name")}
-                  className="h-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                  className="h-8 sm:h-10 text-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
                   required
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <Label htmlFor="lastName" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                   {t("Nom", "Last name")}
                 </Label>
@@ -413,14 +438,14 @@ export default function SignupPage() {
                   value={formData.lastName}
                   onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                   placeholder={t("Votre nom", "Last name")}
-                  className="h-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                  className="h-8 sm:h-10 text-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
                   required
                 />
               </div>
             </div>
 
             {/* Email */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="email" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Email
               </Label>
@@ -430,13 +455,13 @@ export default function SignupPage() {
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 placeholder="m@exemple.com"
-                className="h-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                className="h-8 sm:h-10 text-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
                 required
               />
             </div>
 
             {/* Password */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="password" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 {t("Mot de passe", "Password")}
               </Label>
@@ -449,7 +474,7 @@ export default function SignupPage() {
                     setFormData({ ...formData, password: e.target.value })
                     if (error) setError("")
                   }}
-                  className="h-10 pr-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                  className="h-8 sm:h-10 pr-10 text-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
                   placeholder={t("Mot de passe sécurisé", "Secure password")}
                   required
                 />
@@ -464,7 +489,7 @@ export default function SignupPage() {
             </div>
 
             {/* Confirm Password */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label htmlFor="confirmPassword" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 {t("Confirmer le mot de passe", "Confirm password")}
               </Label>
@@ -474,7 +499,7 @@ export default function SignupPage() {
                   type={showConfirmPassword ? "text" : "password"}
                   value={formData.confirmPassword}
                   onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                  className="h-10 pr-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                  className="h-8 sm:h-10 pr-10 text-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
                   required
                 />
                 <button
@@ -488,8 +513,8 @@ export default function SignupPage() {
             </div>
 
             {/* Phone & Country (optional) */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+              <div className="space-y-1">
                 <Label htmlFor="phone" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                   {t("Téléphone", "Phone")} <span className="text-slate-400 text-xs">({t("optionnel", "optional")})</span>
                 </Label>
@@ -499,10 +524,10 @@ export default function SignupPage() {
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder={t("+33 6 12 34 56 78", "+1 234 567 8900")}
-                  className="h-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                  className="h-8 sm:h-10 text-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <Label htmlFor="country" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                   {t("Pays", "Country")} <span className="text-slate-400 text-xs">({t("optionnel", "optional")})</span>
                 </Label>
@@ -511,7 +536,7 @@ export default function SignupPage() {
                   value={formData.country}
                   onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                   placeholder={t("France", "United States")}
-                  className="h-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
+                  className="h-8 sm:h-10 text-sm bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-500 focus:ring-emerald-500/20"
                 />
               </div>
             </div>
@@ -540,7 +565,7 @@ export default function SignupPage() {
             <Button
               type="submit"
               disabled={!formData.acceptTerms || isLoading}
-              className="w-full h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-all shadow-sm hover:shadow-md disabled:opacity-50"
+              className="w-full h-9 sm:h-11 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-all shadow-sm hover:shadow-md disabled:opacity-50"
             >
               {isLoading ? (
                 <div className="flex items-center">

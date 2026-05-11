@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { useLang } from "@/components/language-provider"
 import { useTheme } from "@/components/theme-provider"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
 import { Sun, Moon, ChevronRight, ChevronDown, Award, Users, BookOpen, Headphones, Menu, X } from "lucide-react"
 import Image from "next/image"
@@ -73,11 +73,11 @@ function ScrollProgressIndicator({ lang }: { lang: string }) {
           onClick={() => scrollTo(s.id)}
           className="group flex items-center gap-2"
         >
-          <span className={"text-[10px] font-semibold uppercase tracking-wider transition-all duration-300 opacity-0 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0 " + (activeSection === s.id ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400 dark:text-gray-500")}>
+          <span className={"text-[10px] font-semibold uppercase tracking-wider transition-all duration-500 ease-out opacity-0 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0 " + (activeSection === s.id ? "text-emerald-600 dark:text-emerald-400" : "text-gray-400 dark:text-gray-500")}>
             {t(s.labelFr, s.labelEn)}
           </span>
           <motion.div
-            className={"transition-all duration-300 " + (activeSection === s.id ? "w-8 h-1.5 bg-emerald-500" : "w-3 h-1.5 bg-gray-300 dark:bg-gray-600 group-hover:bg-emerald-400 group-hover:w-5")}
+            className={"transition-all duration-500 ease-out " + (activeSection === s.id ? "w-8 h-1.5 bg-emerald-500" : "w-3 h-1.5 bg-gray-300 dark:bg-gray-600 group-hover:bg-emerald-400 group-hover:w-5")}
             layout
             transition={{ type: "spring", stiffness: 300, damping: 25 }}
           />
@@ -156,7 +156,7 @@ function FAQSection({ t }: { t: (fr: string, en: string) => string }) {
             >
               <button
                 onClick={() => setOpenIndex(openIndex === i ? null : i)}
-                className={"w-full text-left p-5 flex items-center justify-between gap-4 transition-all duration-300 border " + (openIndex === i ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800" : "bg-white dark:bg-gray-800/50 border-gray-200 dark:border-gray-700/50 hover:border-emerald-300 dark:hover:border-emerald-700")}
+                className={"w-full text-left p-5 flex items-center justify-between gap-4 transition-all duration-500 ease-out border " + (openIndex === i ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800" : "bg-white dark:bg-gray-800/50 border-gray-200 dark:border-gray-700/50 hover:border-emerald-300 dark:hover:border-emerald-700")}
               >
                 <span className="text-base md:text-lg font-semibold text-gray-900 dark:text-white">
                   {t(item.qFr, item.qEn)}
@@ -215,7 +215,7 @@ function ParcoursSection({ t }: { t: (fr: string, en: string) => string }) {
   })
 
   return (
-    <div ref={sectionRef} className="container mx-auto max-w-screen-xl px-6 md:px-12 lg:px-16">
+    <div ref={sectionRef} className="relative container mx-auto max-w-screen-xl px-6 md:px-12 lg:px-16">
       <ScrollReveal className="text-center mb-16 md:mb-20">
         <span className="inline-block px-3 py-1 bg-emerald-500 text-white text-xs font-bold uppercase tracking-wider mb-5">
           {t("La méthodologie", "The Methodology")}
@@ -247,7 +247,7 @@ function ParcoursSection({ t }: { t: (fr: string, en: string) => string }) {
             {STEPS.map((step, i) => (
               <motion.div key={i} initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.6, delay: i * 0.1 }} className="relative pl-16 md:pl-20">
                 <motion.div className={`absolute left-0 top-0 w-12 h-12 md:w-16 md:h-16 flex items-center justify-center font-bold text-lg md:text-xl z-10 transition-all duration-500 ${activeStep >= i ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/30" : "bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500"}`} whileHover={{ scale: 1.15, rotate: 5 }} transition={{ type: "spring", stiffness: 400, damping: 15 }}>{step.num}</motion.div>
-                <motion.div className={`bg-white dark:bg-gray-800/60 border p-6 md:p-8 transition-all duration-300 ${activeStep >= i ? "border-emerald-200 dark:border-emerald-800 shadow-md" : "border-gray-200 dark:border-gray-700/50"}`} whileHover={{ y: -6, boxShadow: "0 20px 40px rgba(0,0,0,0.12)" }} transition={{ type: "spring", stiffness: 300, damping: 20 }}>
+                <motion.div className={`bg-white dark:bg-gray-800/60 border p-6 md:p-8 transition-all duration-500 ease-out ${activeStep >= i ? "border-emerald-200 dark:border-emerald-800 shadow-md" : "border-gray-200 dark:border-gray-700/50"}`} whileHover={{ y: -6, boxShadow: "0 20px 40px rgba(0,0,0,0.12)" }} transition={{ type: "spring", stiffness: 300, damping: 20 }}>
                   <h3 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-3">{t(step.titleFr, step.titleEn)}</h3>
                   <p className="text-gray-500 dark:text-gray-400 leading-relaxed">{t(step.descFr, step.descEn)}</p>
                 </motion.div>
@@ -510,7 +510,7 @@ function EditorialSection({ t, badge, title, description, secondaryText, imageSr
               transition={{ duration: 0.4, ease: "easeOut" }}
             >
               <ZuydShapes variant={shapeVariant} />
-              <div className="relative z-10 rounded-lg overflow-hidden shadow-md transition-all duration-300 group-hover:shadow-2xl">
+              <div className="relative z-10 rounded-lg overflow-hidden shadow-md transition-all duration-500 ease-out group-hover:shadow-2xl">
                 <Image
                   src={imageSrc}
                   alt={t(imageAlt.fr, imageAlt.en)}
@@ -519,7 +519,7 @@ function EditorialSection({ t, badge, title, description, secondaryText, imageSr
                   className="w-full h-auto object-cover transform transition-transform duration-500 group-hover:scale-105"
                 />
                 {/* Overlay effect on hover */}
-                <div className="absolute inset-0 bg-emerald-500/0 group-hover:bg-emerald-500/10 transition-colors duration-300" />
+                <div className="absolute inset-0 bg-emerald-500/0 group-hover:bg-emerald-500/10 transition-colors duration-500 ease-out" />
               </div>
             </motion.div>
           </ScrollReveal>
@@ -578,6 +578,7 @@ export default function WelcomePage() {
   const { lang, setLang } = useLang()
   const { theme, setTheme } = useTheme()
   const router = useRouter()
+  const pathname = usePathname()
   const { user } = useAuth()
   const [scrolled, setScrolled] = useState(false)
   const [mounted, setMounted] = useState(false)
@@ -602,12 +603,12 @@ export default function WelcomePage() {
       <ScrollProgressIndicator lang={lang} />
 
       {/* ─── HEADER ─── */}
-      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled || mobileMenuOpen ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm shadow-sm py-2" : "bg-transparent py-3 md:py-4"}`}>
-        <div className={`container mx-auto max-w-screen-2xl px-4 sm:px-6 md:px-12 lg:px-16 flex items-center justify-between transition-all duration-300 ${scrolled ? "h-[64px] md:h-[130px]" : "h-[72px] md:h-[120px]"}`}>
+      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-out ${scrolled || mobileMenuOpen ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm shadow-sm py-2" : "bg-transparent py-3 md:py-4"}`}>
+        <div className={`container mx-auto max-w-screen-2xl px-4 sm:px-6 md:px-12 lg:px-16 flex items-center justify-between transition-all duration-500 ease-out ${scrolled ? "h-[76px] md:h-[130px]" : "h-[76px] md:h-[120px]"}`}>
           <div className="flex min-w-0 items-center h-full">
             {/* Logo — 30% larger, consistent across dark/light themes */}
             <AuraLogo
-              className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[68px] max-w-[195px] md:h-[156px] md:max-w-[442px]" : "h-[73px] max-w-[208px] md:h-[143px] md:max-w-[416px]"}`}
+              className={`transition-all duration-500 ease-out w-auto object-contain ${scrolled ? "h-[76px] max-w-[220px] md:h-[156px] md:max-w-[442px]" : "h-[73px] max-w-[208px] md:h-[143px] md:max-w-[416px]"}`}
               width={600}
               height={180}
               priority={true}
@@ -615,14 +616,14 @@ export default function WelcomePage() {
             />
           </div>
 
-          <nav className={`hidden md:flex items-center gap-8 lg:gap-12 text-sm lg:text-base font-medium transition-colors duration-300 ${scrolled ? "text-slate-900 dark:text-white" : "text-white"}`}>
+          <nav className={`hidden md:flex items-center gap-8 lg:gap-12 text-sm lg:text-base font-medium transition-colors duration-500 ease-out ${scrolled ? "text-slate-900 dark:text-white" : "text-white"}`}>
             {/* Zuyd-style Hover: Animated Underline + Active state */}
             {[
               { href: "/apropos", label: t("À propos", "About") },
               { href: "/confidentiality", label: t("Confidentialité", "Privacy") },
               { href: "/conditions", label: t("Conditions", "Terms") }
             ].map((link) => {
-              const isActive = typeof window !== 'undefined' && window.location.pathname === link.href
+              const isActive = pathname === link.href
               return (
                 <Link
                   key={link.href}
@@ -630,7 +631,7 @@ export default function WelcomePage() {
                   className="relative py-2 group"
                 >
                   {link.label}
-                  <span className={`absolute bottom-0 left-0 h-[3px] bg-emerald-600 transition-all duration-300 ease-out ${isActive ? 'w-full' : 'w-0 group-hover:w-full'}`} />
+                  <span className={`absolute bottom-0 left-0 h-[3px] bg-emerald-600 transition-all duration-500 ease-out ease-out ${isActive ? 'w-full' : 'w-0 group-hover:w-full'}`} />
                 </Link>
               )
             })}
@@ -639,20 +640,20 @@ export default function WelcomePage() {
           <div className="flex items-center gap-2 sm:gap-3">
             <button
               aria-label="Language"
-              className={`hidden md:inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold uppercase transition-all duration-300 rounded ${scrolled ? "border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
+              className={`hidden md:inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold uppercase transition-all duration-500 ease-out rounded ${scrolled ? "border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
               onClick={() => setLang?.(lang === "fr" ? "en" : "fr")}
             >
               {lang.toUpperCase()}
             </button>
             <button
               aria-label="Switch theme"
-              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 text-xs transition-all duration-300 rounded ${scrolled ? "border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
+              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 text-xs transition-all duration-500 ease-out rounded ${scrolled ? "border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
               onClick={cycleTheme}
             >
               {mounted && (theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />)}
             </button>
             <Link href="/connexion">
-              <Button className="font-bold px-4 py-3 sm:px-6 md:px-8 md:py-6 text-xs sm:text-sm uppercase tracking-wide transition-all duration-300 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+              <Button className="font-bold px-4 py-3 sm:px-6 md:px-8 md:py-6 text-xs sm:text-sm uppercase tracking-wide transition-all duration-500 ease-out rounded-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
                 {t("Connexion", "Login")}
               </Button>
             </Link>
@@ -760,7 +761,7 @@ export default function WelcomePage() {
             <div className="flex flex-wrap gap-3 mt-8">
               <Button
                 size="lg"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-300"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-500 ease-out"
                 onClick={() => router.push("/inscription")}
               >
                 {t("Commencer gratuitement", "Start for free")}
@@ -768,7 +769,7 @@ export default function WelcomePage() {
               </Button>
               <Button
                 size="lg"
-                className="bg-white hover:bg-white/90 text-gray-900 font-semibold px-6 py-6 text-base gap-2 group transition-all duration-300"
+                className="bg-white hover:bg-white/90 text-gray-900 font-semibold px-6 py-6 text-base gap-2 group transition-all duration-500 ease-out"
                 onClick={() => router.push("/apropos#mission")}
               >
                 {t("En savoir plus", "Learn more")}
@@ -1108,7 +1109,7 @@ export default function WelcomePage() {
 
           <div className="mt-20 text-center md:text-left">
             <Button
-              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-none px-10 py-6 font-medium text-lg transition-all duration-300 shadow-lg hover:shadow-xl"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-none px-10 py-6 font-medium text-lg transition-all duration-500 ease-out shadow-lg hover:shadow-xl"
               onClick={() => router.push("/apropos#chiffres")}
             >
               {t("En savoir plus sur nos chiffres", "Dive further into our figures")} <ChevronRight className="ml-3 w-5 h-5" />
@@ -1169,7 +1170,7 @@ export default function WelcomePage() {
               <div className="flex flex-wrap justify-center gap-4">
                 <Button
                   size="lg"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-8 py-6 text-lg gap-2 group transition-all duration-300"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-8 py-6 text-lg gap-2 group transition-all duration-500 ease-out"
                   onClick={() => router.push("/inscription")}
                 >
                   {t("Commencer maintenant", "Start now")}
@@ -1177,7 +1178,7 @@ export default function WelcomePage() {
                 </Button>
                 <Button
                   size="lg"
-                  className="bg-transparent border-2 border-white/30 hover:border-white/60 text-white font-semibold px-8 py-6 text-lg gap-2 group transition-all duration-300"
+                  className="bg-transparent border-2 border-white/30 hover:border-white/60 text-white font-semibold px-8 py-6 text-lg gap-2 group transition-all duration-500 ease-out"
                   onClick={() => router.push("/aura-features")}
                 >
                   {t("Découvrir AURA", "Discover AURA")}

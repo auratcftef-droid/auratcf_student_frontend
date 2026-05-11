@@ -8,7 +8,7 @@ import AuraLogo from "@/components/aura-logo"
 import { FadeIn, SlideIn, StaggerContainer, StaggerItem, CardHover } from "@/components/zuyd-animation"
 import { motion, useInView, useScroll, useTransform, useMotionValueEvent } from "framer-motion"
 import { useRef, useState, useEffect } from "react"
-import { ChevronRight, Star, Youtube, Globe, GraduationCap, Play, ArrowRight, CheckCircle2, Moon, Sun, TrendingUp, Users, Clock, Award, Mail, MapPin, Phone } from "lucide-react"
+import { ChevronRight, Star, Youtube, Globe, GraduationCap, Play, ArrowRight, CheckCircle2, Moon, Sun, TrendingUp, Users, Clock, Award, Mail, MapPin, Phone, Menu, X } from "lucide-react"
 import { Gallery4 } from "@/components/ui/gallery4"
 import { Button } from "@/components/ui/button"
 import ElegantCarousel from "@/components/ui/elegant-carousel"
@@ -237,7 +237,7 @@ function TechnologyParcours({ t }: { t: (fr: string, en: string) => string }) {
 
                   {/* Step card */}
                   <motion.div
-                    className={`bg-white dark:bg-gray-800/60 border p-6 md:p-8 transition-all duration-300 ${activeStep >= i
+                    className={`bg-white dark:bg-gray-800/60 border p-6 md:p-8 transition-all duration-500 ease-out ${activeStep >= i
                       ? "border-emerald-200 dark:border-emerald-800 shadow-md"
                       : "border-gray-200 dark:border-gray-700/50"
                       }`}
@@ -268,6 +268,7 @@ export default function AboutPage() {
   const router = useRouter()
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
 
   const t = (fr: string, en: string) => (lang === "fr" ? fr : en)
@@ -283,18 +284,19 @@ export default function AboutPage() {
   return (
     <main className="min-h-screen bg-white dark:bg-gray-950 text-gray-900 dark:text-white" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
 
-      {/* ─── HEADER — Zuyd sticky nav ─── */}
-      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm shadow-sm py-2" : "bg-transparent py-4"}`}>
-        <div className={`container mx-auto max-w-[1440px] px-4 md:px-6 lg:px-8 flex items-center justify-between transition-all duration-300 ${scrolled ? "h-[100px] md:h-[130px]" : "h-[90px] md:h-[120px]"}`}>
-          <Link href="/welcome" className="flex items-center h-full">
+      {/* ─── HEADER ─── */}
+      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-out ${scrolled || mobileMenuOpen ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm shadow-sm py-2" : "bg-transparent py-3 md:py-4"}`}>
+        <div className={`container mx-auto max-w-screen-2xl px-4 sm:px-6 md:px-12 lg:px-16 flex items-center justify-between transition-all duration-500 ease-out ${scrolled ? "h-[76px] md:h-[130px]" : "h-[76px] md:h-[120px]"}`}>
+          <div className="flex min-w-0 items-center h-full">
             <AuraLogo
-              className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[90px] md:h-[120px] max-w-[260px] md:max-w-[340px]" : "h-[80px] md:h-[110px] max-w-[240px] md:max-w-[320px]"}`}
-              width={600} height={180} priority={true}
-              variant={scrolled ? "auto" : "white"}
+              className={`transition-all duration-500 ease-out w-auto object-contain ${scrolled ? "h-[90px] max-w-[220px] md:h-[156px] md:max-w-[442px]" : "h-[73px] max-w-[208px] md:h-[143px] md:max-w-[416px]"}`}
+              width={600}
+              height={180}
+              priority={true}
+              variant={scrolled || mobileMenuOpen ? "auto" : "white"}
             />
-          </Link>
-
-          <nav className={`hidden md:flex items-center gap-8 lg:gap-12 text-sm font-medium transition-colors duration-300 ${scrolled ? "text-gray-900 dark:text-white" : "text-white"}`}>
+          </div>
+          <nav className={`hidden md:flex items-center gap-8 lg:gap-12 text-sm lg:text-base font-medium transition-colors duration-500 ease-out ${scrolled ? "text-slate-900 dark:text-white" : "text-white"}`}>
             {[
               { href: "/apropos", label: t("À propos", "About") },
               { href: "/confidentiality", label: t("Confidentialité", "Privacy") },
@@ -304,30 +306,78 @@ export default function AboutPage() {
               return (
                 <Link key={link.href} href={link.href} className="relative py-2 group">
                   {link.label}
-                  <span className={`absolute bottom-0 left-0 h-[3px] bg-emerald-500 transition-all duration-300 ease-out ${isActive ? 'w-full' : 'w-0 group-hover:w-full'}`} />
+                  <span className={`absolute bottom-0 left-0 h-[3px] bg-emerald-600 transition-all duration-500 ease-out ease-out ${isActive ? 'w-full' : 'w-0 group-hover:w-full'}`} />
                 </Link>
               )
             })}
           </nav>
-
-          <div className="flex items-center gap-3">
-            <button aria-label="Language"
-              className={`hidden md:inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold uppercase transition-all duration-300 ${scrolled ? "border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
-              onClick={() => setLang?.(lang === "fr" ? "en" : "fr")}>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              aria-label="Language"
+              className={`hidden md:inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold uppercase transition-all duration-500 ease-out rounded ${scrolled ? "border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
+              onClick={() => setLang?.(lang === "fr" ? "en" : "fr")}
+            >
               {lang.toUpperCase()}
             </button>
-            <button aria-label="Switch theme"
-              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 text-xs transition-all duration-300 ${scrolled ? "border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
-              onClick={cycleTheme}>
+            <button
+              aria-label="Switch theme"
+              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 text-xs transition-all duration-500 ease-out rounded ${scrolled ? "border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800" : "border border-white/30 text-white hover:bg-white/10"}`}
+              onClick={cycleTheme}
+            >
               {mounted && (theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />)}
             </button>
             <Link href="/connexion">
-              <Button className="font-bold px-8 py-5 text-sm uppercase tracking-wide transition-all duration-300 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl">
+              <Button className="font-bold px-4 py-3 sm:px-6 md:px-8 md:py-6 text-xs sm:text-sm uppercase tracking-wide transition-all duration-500 ease-out rounded-none bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
                 {t("Connexion", "Login")}
               </Button>
             </Link>
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded border md:hidden ${scrolled || mobileMenuOpen ? "border-gray-200 text-slate-900 dark:border-gray-700 dark:text-white" : "border-white/30 text-white"}`}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <div className="border-t border-gray-200 bg-white/95 px-4 py-4 shadow-lg backdrop-blur-sm dark:border-gray-800 dark:bg-gray-950/95 md:hidden">
+            <nav className="grid gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+              {[
+                { href: "/apropos", label: t("À propos", "About") },
+                { href: "/confidentiality", label: t("Confidentialité", "Privacy") },
+                { href: "/conditions", label: t("Conditions", "Terms") },
+                { href: "/inscription", label: t("Inscription", "Sign up") }
+              ].map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-lg px-3 py-3 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="mt-4 flex items-center gap-2">
+              <button
+                aria-label="Language"
+                className="inline-flex h-10 flex-1 items-center justify-center rounded border border-gray-200 text-xs font-bold uppercase text-slate-900 dark:border-gray-700 dark:text-white"
+                onClick={() => setLang?.(lang === "fr" ? "en" : "fr")}
+              >
+                {lang.toUpperCase()}
+              </button>
+              <button
+                aria-label="Switch theme"
+                className="inline-flex h-10 flex-1 items-center justify-center rounded border border-gray-200 text-slate-900 dark:border-gray-700 dark:text-white"
+                onClick={cycleTheme}
+              >
+                {mounted && (theme === "light" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />)}
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -383,13 +433,13 @@ export default function AboutPage() {
             </p>
             <div className="flex flex-wrap gap-3">
               <Button size="lg"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-300 rounded-none"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-500 ease-out rounded-none"
                 onClick={() => router.push("/inscription")}>
                 {t("Commencer gratuitement", "Start for free")}
                 <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Button>
               <Button size="lg"
-                className="bg-white hover:bg-white/90 text-gray-900 font-semibold px-6 py-6 text-base gap-2 group transition-all duration-300 rounded-none"
+                className="bg-white hover:bg-white/90 text-gray-900 font-semibold px-6 py-6 text-base gap-2 group transition-all duration-500 ease-out rounded-none"
                 onClick={() => router.push("/test-niveau")}>
                 {t("Tester mon niveau", "Test my level")}
                 <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -704,7 +754,7 @@ export default function AboutPage() {
 
               <div className="space-y-6">
                 <a href="mailto:contact@aura.cm" className="flex items-center gap-4 group">
-                  <div className="w-12 h-12 bg-white/10 group-hover:bg-emerald-500 flex items-center justify-center transition-all duration-300">
+                  <div className="w-12 h-12 bg-white/10 group-hover:bg-emerald-500 flex items-center justify-center transition-all duration-500 ease-out">
                     <Mail className="h-5 w-5 text-white" />
                   </div>
                   <div>
@@ -722,7 +772,7 @@ export default function AboutPage() {
                   </div>
                 </div>
                 <a href="tel:+237600000000" className="flex items-center gap-4 group">
-                  <div className="w-12 h-12 bg-white/10 group-hover:bg-emerald-500 flex items-center justify-center transition-all duration-300">
+                  <div className="w-12 h-12 bg-white/10 group-hover:bg-emerald-500 flex items-center justify-center transition-all duration-500 ease-out">
                     <Phone className="h-5 w-5 text-white" />
                   </div>
                   <div>
@@ -762,13 +812,13 @@ export default function AboutPage() {
                 </p>
                 <div className="space-y-4">
                   <Button
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-300 rounded-none"
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-500 ease-out rounded-none"
                     onClick={() => router.push("/inscription")}>
                     {t("Créer un compte gratuit", "Create a free account")}
                     <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Button>
                   <Button
-                    className="w-full bg-transparent border border-white/30 hover:border-white/60 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-300 rounded-none"
+                    className="w-full bg-transparent border border-white/30 hover:border-white/60 text-white font-semibold px-6 py-6 text-base gap-2 group transition-all duration-500 ease-out rounded-none"
                     onClick={() => router.push("/connexion")}>
                     {t("Connexion", "Login")}
                     <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />

@@ -71,8 +71,8 @@ const SiteHeader = React.memo(function SiteHeader() {
   }, [theme])
 
   return (
-    <header className={`sticky top-0 z-50 w-full border-b border-gray-200/50 dark:border-gray-800/30 transition-all duration-300 shadow-sm ${scrolled ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm" : "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-2"}`}>
-      <div className={`mx-auto max-w-[1800px] px-3 sm:px-4 md:px-8 xl:px-12 flex items-center justify-between transition-all duration-300 ${scrolled ? "h-[64px] md:h-[80px]" : "h-[72px] md:h-[110px]"}`}>
+    <header className={`sticky top-0 z-50 w-full border-b border-gray-200/50 dark:border-gray-800/30 transition-all duration-300 shadow-sm ${scrolled ? "bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm" : "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 md:py-2"}`}>
+      <div className={`mx-auto max-w-[1800px] px-3 sm:px-4 md:px-8 xl:px-12 flex items-center justify-between transition-all duration-300 ${scrolled ? "h-[72px] md:h-[80px]" : "h-[72px] md:h-[110px]"}`}>
         {/* Brand - Home Button */}
         <Link
           href="/home"
@@ -80,7 +80,7 @@ const SiteHeader = React.memo(function SiteHeader() {
           aria-label="Accueil"
         >
           <AuraLogo
-            className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[68px] max-w-[195px] md:h-[156px] md:max-w-[442px]" : "h-[73px] max-w-[208px] md:h-[143px] md:max-w-[416px]"}`}
+            className={`transition-all duration-300 w-auto object-contain ${scrolled ? "h-[62px] max-w-[176px] md:h-[156px] md:max-w-[442px]" : "h-[62px] max-w-[176px] md:h-[143px] md:max-w-[416px]"}`}
             width={600}
             height={180}
             priority={true}

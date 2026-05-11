@@ -63,31 +63,28 @@ export default function AuraLogo({
   }
 
   // Auto variant: Dark logo in light mode, White logo in dark mode
-  // logo-dark.png = 1536×1024 (3:2 nearly square)
-  // whiteaura.png = 1147×303  (3.8:1 wide banner)
-  // Both use height:100% width:auto so they fill the container height
   return (
-    <div className={className} style={{ ...style, display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+    <>
       <Image
         src="/logo/logo-dark.png"
         alt={alt}
         width={width}
         height={height}
-        className="dark:hidden"
+        className={`dark:hidden ${className}`}
         priority={priority}
         onError={() => setImageError(true)}
-        style={{ filter: 'none', height: '100%', width: 'auto', objectFit: 'contain' }}
+        style={{ filter: 'none', transform: 'scale(2.1)', transformOrigin: '12% center' }}
       />
       <Image
         src="/logo/whiteaura.png"
         alt={alt}
         width={width}
         height={height}
-        className="hidden dark:block"
+        className={`hidden dark:block ${className}`}
         priority={priority}
         onError={() => setImageError(true)}
-        style={{ filter: 'none', height: '100%', width: 'auto', objectFit: 'contain' }}
+        style={{ filter: 'none' }}
       />
-    </div>
+    </>
   )
 }
