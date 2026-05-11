@@ -73,7 +73,7 @@ export default function AuraLogo({
         className={`dark:hidden ${className}`}
         priority={priority}
         onError={() => setImageError(true)}
-        style={{ filter: 'none', transform: 'scale(2.1)', transformOrigin: '12% center' }}
+        style={{ filter: 'none', transform: 'scale(1.8)', transformOrigin: '16% center' }}
       />
       <Image
         src="/logo/whiteaura.png"
