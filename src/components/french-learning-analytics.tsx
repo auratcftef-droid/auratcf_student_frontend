@@ -94,28 +94,28 @@ export default function FrenchLearningAnalytics({
         ])
 
         // Process analytics data
-        if (analyticsResponse.status === 'fulfilled' && analyticsResponse.value.success) {
-          setAnalyticsData(analyticsResponse.value.data)
+        if (analyticsResponse.status === 'fulfilled' && (analyticsResponse as any).value?.success) {
+          setAnalyticsData((analyticsResponse as any).value?.data || null)
         }
 
         // Process proficiency data
-        if (proficiencyResponse.status === 'fulfilled' && proficiencyResponse.value.success) {
-          setProficiencyData(proficiencyResponse.value.data)
+        if (proficiencyResponse.status === 'fulfilled' && (proficiencyResponse as any).value?.success) {
+          setProficiencyData((proficiencyResponse as any).value?.data || [])
         }
 
         // Process TCF/TEF data
-        if (tcfTefResponse.status === 'fulfilled' && tcfTefResponse.value.success) {
-          setTcfTefData(tcfTefResponse.value.data)
+        if (tcfTefResponse.status === 'fulfilled' && (tcfTefResponse as any).value?.success) {
+          setTcfTefData((tcfTefResponse as any).value?.data || null)
         }
 
         // Process skills data
-        if (skillsResponse.status === 'fulfilled' && skillsResponse.value.success) {
-          setSkillsData(skillsResponse.value.data)
+        if (skillsResponse.status === 'fulfilled' && (skillsResponse as any).value?.success) {
+          setSkillsData((skillsResponse as any).value?.data || [])
         }
 
         // Process cohort data
-        if (cohortResponse.status === 'fulfilled' && cohortResponse.value.success) {
-          setCohortData(cohortResponse.value.data)
+        if (cohortResponse.status === 'fulfilled' && (cohortResponse as any).value?.success) {
+          setCohortData((cohortResponse as any).value?.data || [])
         }
 
       } catch (err) {

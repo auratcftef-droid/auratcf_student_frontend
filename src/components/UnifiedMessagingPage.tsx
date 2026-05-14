@@ -10,7 +10,7 @@ import { getComprehensiveProfilePictureUrl, createProfilePictureWithFallback } f
 import { apiClient } from '@/lib/api-client'
 import EmojiPicker from './EmojiPicker'
 import MessageContextMenu from './MessageContextMenu'
-import { OneOnOneVideoCall } from './OneOnOneVideoCall'
+import { OneOnOneVideoCall } from '@/styles/OneOnOneVideoCall'
 import VoiceRecorder from './VoiceRecorder'
 import { 
   Send, 

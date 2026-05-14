@@ -15,7 +15,7 @@ import {
   GoogleAuthProvider,
   OAuthProvider
 } from 'firebase/auth'
-import { auth, googleProvider, appleProvider } from '@/lib/firebase'
+import { auth, googleProvider } from '@/lib/firebase'
 import { apiClient } from '@/lib/api-client'
 import { SessionManager } from '@/lib/sessionManager'
 
@@ -153,6 +153,7 @@ export function StudentFirebaseAuthProvider({ children }: StudentFirebaseAuthPro
       setLoading(true)
       setError(null)
 
+      const appleProvider = new OAuthProvider('apple.com')
       const result = await signInWithPopup(auth, appleProvider)
       const idToken = await result.user.getIdToken()
       

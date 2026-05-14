@@ -15,6 +15,7 @@ interface Participant {
   hasHandRaised: boolean
   isHost: boolean
   role: "ADMIN" | "SENIOR_MANAGER" | "JUNIOR_MANAGER" | "STUDENT"
+  profilePicture?: string
 }
 
 interface ParticipantsPanelProps {

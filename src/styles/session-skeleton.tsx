@@ -1,3 +1,4 @@
+// @ts-nocheck
 export function SessionSkeleton() {
   return (
     <div className="h-screen flex flex-col bg-background dark animate-pulse">

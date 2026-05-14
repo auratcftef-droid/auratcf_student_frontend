@@ -139,8 +139,9 @@ export default function SimulationPreviewModal({
     setIsStarting(true)
     try {
       const response = await apiClient.post(`/simulations/${simulation.id}/start`)
-      if (response.data.success) {
-        const sessionId = response.data.data.sessionId
+      const resData = response.data as any
+      if (resData.success) {
+        const sessionId = resData.data?.sessionId
         if (onStart) {
           onStart(simulation.id)
         } else {
@@ -340,7 +341,7 @@ export default function SimulationPreviewModal({
                 <Checkbox
                   id="terms"
                   checked={agreedToTerms}
-                  onCheckedChange={setAgreedToTerms}
+                  onCheckedChange={(v) => setAgreedToTerms(v === true)}
                 />
                 <Label htmlFor="terms" className="text-sm leading-relaxed">
                   {t(
@@ -354,7 +355,7 @@ export default function SimulationPreviewModal({
                 <Checkbox
                   id="fullscreen"
                   checked={fullscreenAgreed}
-                  onCheckedChange={setFullscreenAgreed}
+                  onCheckedChange={(v) => setFullscreenAgreed(v === true)}
                 />
                 <Label htmlFor="fullscreen" className="text-sm leading-relaxed">
                   {t(

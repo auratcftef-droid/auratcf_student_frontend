@@ -104,28 +104,28 @@ export default function PredictiveAnalyticsDashboard({
         ])
 
         // Process student predictions
-        if (predictionsResponse.status === 'fulfilled' && predictionsResponse.value.success) {
-          setStudentPredictions(predictionsResponse.value.data)
+        if (predictionsResponse.status === 'fulfilled' && (predictionsResponse as any).value?.success) {
+          setStudentPredictions((predictionsResponse as any).value?.data || [])
         }
 
         // Process outcome forecasts
-        if (forecastResponse.status === 'fulfilled' && forecastResponse.value.success) {
-          setOutcomeForecast(forecastResponse.value.data)
+        if (forecastResponse.status === 'fulfilled' && (forecastResponse as any).value?.success) {
+          setOutcomeForecast((forecastResponse as any).value?.data || null)
         }
 
         // Process content suggestions
-        if (suggestionsResponse.status === 'fulfilled' && suggestionsResponse.value.success) {
-          setContentSuggestions(suggestionsResponse.value.data)
+        if (suggestionsResponse.status === 'fulfilled' && (suggestionsResponse as any).value?.success) {
+          setContentSuggestions((suggestionsResponse as any).value?.data || [])
         }
 
         // Process risk assessments
-        if (riskResponse.status === 'fulfilled' && riskResponse.value.success) {
-          setRiskAssessments(riskResponse.value.data)
+        if (riskResponse.status === 'fulfilled' && (riskResponse as any).value?.success) {
+          setRiskAssessments((riskResponse as any).value?.data || [])
         }
 
         // Process AI insights
-        if (insightsResponse.status === 'fulfilled' && insightsResponse.value.success) {
-          setAIInsights(insightsResponse.value.data)
+        if (insightsResponse.status === 'fulfilled' && (insightsResponse as any).value?.success) {
+          setAIInsights((insightsResponse as any).value?.data || [])
         }
 
       } catch (error) {

@@ -13,10 +13,7 @@ import {
   Play, 
   Clock,
   Star,
-  ArrowRight,
-  Zap,
-  Trophy,
-  Brain
+  ArrowRight
 } from "lucide-react"
 import { useLang } from "./language-provider"
 import { useSession } from "./use-session"
@@ -42,17 +39,6 @@ interface QuickAction {
   icon: React.ReactNode
   href: string
   color: string
-}
-
-interface DailyChallenge {
-  id: string
-  title: { fr: string; en: string }
-  description: { fr: string; en: string }
-  reward: { fr: string; en: string }
-  duration: string
-  difficulty: "Facile" | "Moyen" | "Difficile"
-  completed: boolean
-  progress: number
 }
 
 export default function HeroDashboard() {
@@ -94,28 +80,7 @@ export default function HeroDashboard() {
       href: "/practice/listening",
       color: "from-green-500 to-emerald-500"
     },
-    {
-      id: "vocabulary-challenge",
-      title: { fr: "Défi Vocabulaire", en: "Vocabulary Challenge" },
-      description: { fr: "Apprenez 20 nouveaux mots", en: "Learn 20 new words" },
-      duration: "8 min",
-      difficulty: "Facile",
-      icon: <Brain className="h-5 w-5" />,
-      href: "/challenges/vocabulary",
-      color: "from-purple-500 to-pink-500"
-    }
   ])
-
-  const [dailyChallenge] = useState<DailyChallenge>({
-    id: "daily-numbers",
-    title: { fr: "Défi Quotidien: Les Nombres", en: "Daily Challenge: Numbers" },
-    description: { fr: "Maîtrisez les nombres français de 1 à 100", en: "Master French numbers from 1 to 100" },
-    reward: { fr: "50 XP + Badge Nombres", en: "50 XP + Numbers Badge" },
-    duration: "5 min",
-    difficulty: "Facile",
-    completed: false,
-    progress: 0
-  })
 
   useEffect(() => {
     setMounted(true)
@@ -262,56 +227,6 @@ export default function HeroDashboard() {
         </div>
       </div>
 
-      {/* Daily Challenge */}
-      <Card className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 border-purple-200 dark:border-purple-800">
-        <CardContent className="p-6">
-          <div className="flex items-start justify-between mb-4">
-            <div className="flex items-center">
-              <div className="p-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500 text-white mr-3">
-                <Zap className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-foreground">
-                  {t("💡 Défi Quotidien", "💡 Daily Challenge")}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t("Relevez le défi du jour et gagnez des récompenses !", "Take today's challenge and earn rewards!")}
-                </p>
-              </div>
-            </div>
-            <Badge className={getDifficultyColor(dailyChallenge.difficulty)}>
-              {dailyChallenge.difficulty}
-            </Badge>
-          </div>
-          
-          <div className="space-y-3">
-            <h4 className="font-medium text-foreground">
-              {dailyChallenge.title[lang]}
-            </h4>
-            <p className="text-sm text-muted-foreground">
-              {dailyChallenge.description[lang]}
-            </p>
-            
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4 mr-1" />
-                  {dailyChallenge.duration}
-                </div>
-                <div className="flex items-center text-sm text-muted-foreground">
-                  <Trophy className="h-4 w-4 mr-1" />
-                  {dailyChallenge.reward[lang]}
-                </div>
-              </div>
-              
-              <Button className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white">
-                {dailyChallenge.completed ? t("Terminé", "Completed") : t("Commencer", "Start")}
-                <ArrowRight className="h-4 w-4 ml-1" />
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   )
 }

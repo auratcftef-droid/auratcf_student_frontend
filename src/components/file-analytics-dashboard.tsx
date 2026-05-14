@@ -123,7 +123,7 @@ export default function FileAnalyticsDashboard({
 
       if (!fileId) {
         // Load general file statistics from your backend
-        const statsResponse = await fileService.getFileStats()
+        const statsResponse = await fileService.getStorageStats()
 
         if (statsResponse.success && statsResponse.data) {
           const stats = statsResponse.data
@@ -173,55 +173,10 @@ export default function FileAnalyticsDashboard({
         }
       }
 
-      const mockUsageData: UsageMetrics[] = Array.from({ length: 30 }, (_, i) => ({
-        date: new Date(Date.now() - (29 - i) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        views: Math.floor(Math.random() * 50) + 10,
-        downloads: Math.floor(Math.random() * 20) + 5,
-        shares: Math.floor(Math.random() * 10) + 1,
-        uniqueUsers: Math.floor(Math.random() * 30) + 5
-      }))
-
-      const mockUserEngagement: UserEngagement[] = [
-        {
-          userId: 'user1',
-          userName: 'Marie Dupont',
-          userEmail: 'marie.dupont@example.com',
-          totalViews: 45,
-          totalDownloads: 12,
-          lastAccess: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-          engagementScore: 9.2
-        },
-        {
-          userId: 'user2',
-          userName: 'Jean Martin',
-          userEmail: 'jean.martin@example.com',
-          totalViews: 38,
-          totalDownloads: 8,
-          lastAccess: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-          engagementScore: 7.8
-        },
-        {
-          userId: 'user3',
-          userName: 'Sophie Leroy',
-          userEmail: 'sophie.leroy@example.com',
-          totalViews: 32,
-          totalDownloads: 15,
-          lastAccess: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-          engagementScore: 8.5
-        }
-      ]
-
-      const mockGeographicData: GeographicData[] = [
-        { country: 'France', users: 156, percentage: 66.7 },
-        { country: 'Canada', users: 45, percentage: 19.2 },
-        { country: 'Belgique', users: 23, percentage: 9.8 },
-        { country: 'Suisse', users: 10, percentage: 4.3 }
-      ]
-
-      setAnalytics(mockAnalytics)
-      setUsageData(mockUsageData)
-      setUserEngagement(mockUserEngagement)
-      setGeographicData(mockGeographicData)
+      // TODO: Wire up real usage/engagement/geographic data from backend when available
+      setUsageData([])
+      setUserEngagement([])
+      setGeographicData([])
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Erreur inconnue', 'Unknown error'))
     } finally {
@@ -303,7 +258,7 @@ export default function FileAnalyticsDashboard({
         </div>
         
         <div className="flex items-center gap-2">
-          <Select value={selectedTimeRange} onValueChange={setSelectedTimeRange}>
+          <Select value={selectedTimeRange} onValueChange={(v) => setSelectedTimeRange(v as any)}>
             <SelectTrigger className="w-32">
               <SelectValue />
             </SelectTrigger>
@@ -412,7 +367,7 @@ export default function FileAnalyticsDashboard({
                     <YAxis />
                     <Tooltip 
                       labelFormatter={(date) => new Date(date).toLocaleDateString()}
-                      formatter={(value, name) => [value, t(name === 'views' ? 'Vues' : name === 'downloads' ? 'Téléchargements' : 'Partages', name)]}
+                      formatter={(value, name) => [value, t(name === 'views' ? 'Vues' : name === 'downloads' ? 'Téléchargements' : 'Partages', String(name))]}
                     />
                     <Area type="monotone" dataKey="views" stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} />
                     <Area type="monotone" dataKey="downloads" stackId="1" stroke="#10b981" fill="#10b981" fillOpacity={0.6} />

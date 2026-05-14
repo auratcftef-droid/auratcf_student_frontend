@@ -14,8 +14,7 @@ import {
   ArrowRight,
   Sparkles,
   TrendingUp,
-  Target,
-  Zap
+  Target
 } from "lucide-react"
 import { useLang } from "./language-provider"
 import { useSession } from "./use-session"
@@ -23,7 +22,7 @@ import Link from "next/link"
 
 interface Recommendation {
   id: string
-  type: "course" | "practice" | "social" | "challenge"
+  type: "course" | "practice" | "social"
   title: { fr: string; en: string }
   description: { fr: string; en: string }
   difficulty: "Facile" | "Moyen" | "Difficile"
@@ -96,18 +95,6 @@ export default function SmartRecommendations() {
       icon: <Headphones className="h-5 w-5" />,
       color: "from-purple-500 to-pink-500",
       href: "/practice/listening"
-    },
-    {
-      id: "vocabulary-challenge",
-      type: "challenge",
-      title: { fr: "Défi Vocabulaire Express", en: "Express Vocabulary Challenge" },
-      description: { fr: "Apprenez 50 mots en 15 minutes", en: "Learn 50 words in 15 minutes" },
-      difficulty: "Facile",
-      duration: "15 min",
-      rating: 4.6,
-      icon: <Zap className="h-5 w-5" />,
-      color: "from-orange-500 to-red-500",
-      href: "/challenges/vocabulary-express"
     }
   ])
 
@@ -164,7 +151,6 @@ export default function SmartRecommendations() {
       case "course": return "📚"
       case "practice": return "🎯"
       case "social": return "👥"
-      case "challenge": return "⚡"
       default: return "📖"
     }
   }

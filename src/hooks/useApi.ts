@@ -37,8 +37,8 @@ export function useApi<T = any>(
   const shouldFetch = isAuthenticated && url !== null;
 
   const { data, error, mutate, isValidating, isLoading } = useSWR<T>(
-    shouldFetch ? url : null,
-    swrFetcher,
+    (shouldFetch ? url : null) as any,
+    swrFetcher as any,
     {
       revalidateOnFocus: true,     // Revalidate when user tabs back
       revalidateIfStale: true,     // Revalidate if data is stale

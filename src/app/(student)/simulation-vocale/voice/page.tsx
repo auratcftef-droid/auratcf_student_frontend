@@ -105,19 +105,14 @@ function VoicePageContent() {
             const saved = JSON.parse(savedPreference);
             if (saved.voiceId && voices.find((v: VoiceOption) => v.id === saved.voiceId)) {
               setSelectedVoice(saved.voiceId);
-              const voice = voices.find((v: VoiceOption) => v.id === saved.voiceId);
-              if (voice) {
-                setVoicePreference(voice.gender);
-                setAccentPreference(voice.accent);
-              }
             }
           } catch (e) {
             console.error('Error parsing saved preference:', e);
           }
         }
         
-        // Apply initial filter
-        applyFilter(voices, accentPreference, voicePreference);
+        // Show all voices — filters stay TOUS
+        applyFilter(voices, 'TOUS', 'TOUS');
       } else {
         setAvailableVoices([]);
         setFilteredVoices([]);

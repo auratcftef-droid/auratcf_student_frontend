@@ -147,7 +147,7 @@ export default function UnifiedSearch({
       )
 
       if (response.success) {
-        setSearchResponse(response.data)
+        setSearchResponse(response.data || null)
         setCurrentPage(page)
         
         // Update URL
@@ -172,7 +172,7 @@ export default function UnifiedSearch({
     try {
       const response = await UnifiedSearchService.getSuggestions(searchQuery, scope, 8)
       if (response.success) {
-        setSuggestions(response.data)
+        setSuggestions(response.data || [])
       }
     } catch (error) {
       console.error('Failed to get suggestions:', error)
@@ -188,7 +188,7 @@ export default function UnifiedSearch({
         // Load recent searches
         if (showRecent) {
           const recentResponse = await UnifiedSearchService.getRecentSearches(5)
-          if (recentResponse.success) {
+          if (recentResponse.success && recentResponse.data) {
             setRecentSearches(recentResponse.data.map(r => ({
               text: r.query,
               category: 'all' as SearchCategory,
@@ -202,7 +202,7 @@ export default function UnifiedSearch({
         if (showTrending) {
           const trendingResponse = await UnifiedSearchService.getTrendingSearches(scope, 5)
           if (trendingResponse.success) {
-            setTrendingSearches(trendingResponse.data)
+            setTrendingSearches(trendingResponse.data || [])
           }
         }
 

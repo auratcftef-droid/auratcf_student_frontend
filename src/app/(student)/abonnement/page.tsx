@@ -1,20 +1,21 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import PageShell from "@/components/page-shell"
-import { CheckCircle2, Crown, Shield, Sparkles, AlertCircle, X, Wallet } from "lucide-react"
+import { CheckCircle2, Crown, Shield, Sparkles, AlertCircle, X, Wallet, Loader2 } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useLang } from "@/components/language-provider"
 import { useAuth } from "@/hooks/useAuth"
 import apiClient from "@/lib/api-client"
 
 type Period = "monthly" | "quarterly" | "yearly"
-type PlanType = "essential" | "premium" | "pro+"
+type PlanType = "essential" | "premium" | "pro"
 
 export default function SubscriptionPage() {
   const { lang } = useLang()
@@ -28,9 +29,24 @@ export default function SubscriptionPage() {
   const [error, setError] = useState<string | null>(null)
   const [currentSubscription, setCurrentSubscription] = useState<any>(null)
   const [plans, setPlans] = useState<any[]>([])
+  const [freePlan, setFreePlan] = useState<any | null>(null)
+  const [plansLoading, setPlansLoading] = useState(true)
   const [isProcessingPayment, setIsProcessingPayment] = useState(false)
 
-  const t = (fr: string, en: string) => (lang === "fr" ? fr : en)
+  const t = useCallback((fr: string, en: string) => (lang === "fr" ? fr : en), [lang])
+  const CACHE_KEY = 'subscriptionPlans_v3'
+  const getPlanIcon = (tier?: string) =>
+    tier === 'FREE' ? <Sparkles className="h-6 w-6 text-[#2ECC71]" /> : <Wallet className="h-6 w-6" />
+
+  const essentialPlan = plans.find((p) => p.tier === 'ESSENTIAL')
+  const premiumPlan = plans.find((p) => p.tier === 'PREMIUM')
+  const proPlan = plans.find((p) => p.tier === 'PRO')
+
+  const formatLimit = (value?: number | null) => {
+    if (value === null || value === undefined) return "—"
+    if (value === -1) return t("Illimité", "Unlimited")
+    return value
+  }
 
   // Load subscription data from backend
   useEffect(() => {
@@ -41,49 +57,74 @@ export default function SubscriptionPage() {
         setLoading(true)
         setError(null)
 
-        // Load available subscription plans
+        console.log('[SubscriptionPage] Fetching /subscriptions/plans...');
         const plansResponse = await apiClient.get('/subscriptions/plans')
+        console.log('[SubscriptionPage] API response:', plansResponse);
         if (plansResponse.success && plansResponse.data) {
           const plansData = (plansResponse.data as any).plans || plansResponse.data
           const plansArray = Array.isArray(plansData) ? plansData : []
 
           // Filter out FREE plan and map backend data to frontend format
-          const mappedPlans = plansArray
+          // Use tier as id so selection and lookups work consistently
+          const freePlanData = plansArray.find((plan: any) => plan.tier === 'FREE');
+          const paidPlans = plansArray
             .filter((plan: any) => plan.tier !== 'FREE' && plan.id !== 'free')
-            .map((plan: any) => {
-              // Get default maxSimulations if not set
-              const getDefaultMaxSims = (tier: string): number => {
-                switch (tier) {
-                  case 'ESSENTIAL': return 25;
-                  case 'PREMIUM': return 40;
-                  case 'PRO': return 60;
-                  default: return 25;
-                }
-              };
-              const maxSims = plan.maxSimulations !== null && plan.maxSimulations !== undefined
-                ? plan.maxSimulations
-                : getDefaultMaxSims(plan.tier);
+            .map((plan: any) => ({
+              id: plan.tier?.toLowerCase() || plan.id || 'essential',
+              tier: plan.tier,
+              title: plan.name || plan.nameEn || plan.id || 'Plan',
+              description: lang === 'fr' ? (plan.description || '') : (plan.descriptionEn || plan.description || ''),
+              monthlyPrice: plan.price || 0,
+              features: plan.features || [],
+              maxVoiceSims: plan.maxVoiceSims,
+              maxImmSims: plan.maxImmSims,
+              maxTcfTefSims: plan.maxTcfTefSims,
+              maxTests: plan.maxTests,
+              maxLiveSessions: plan.maxLiveSessions,
+              maxAiMessages: plan.maxAiMessages,
+              eligibleLevels: plan.eligibleLevels || [],
+              icon: getPlanIcon(plan.tier),
+              popular: plan.isPopular || false
+            }));
 
-              return {
-                id: plan.id || plan.tier?.toLowerCase() || 'essential',
-                title: plan.name || plan.nameEn || plan.id || 'Plan',
-                description: lang === 'fr' ? (plan.description || '') : (plan.descriptionEn || plan.description || ''),
-                monthlyPrice: plan.price || 0,
-                features: plan.features || [],
-                maxSimulations: maxSims,
-                maxVoiceSims: plan.maxVoiceSims,
-                maxImmSims: plan.maxImmSims,
-                maxTcfTefSims: plan.maxTcfTefSims,
-                maxTests: plan.maxTests,
-                maxLiveSessions: plan.maxLiveSessions,
-                eligibleLevels: plan.eligibleLevels || [],
-                icon: <Wallet className="h-6 w-6" />,
-                popular: plan.isPopular || false
-              };
-            })
+          const fallbackFreePlan = {
+            tier: 'FREE',
+            title: lang === 'fr' ? 'Gratuit' : 'Free',
+            description: lang === 'fr' ? 'Découverte (A1-A2)' : 'Discovery (A1-A2)',
+            features: lang === 'fr'
+              ? ['Cours A1-A2 uniquement', '1 simulation vocale', '1 simulation immigration', '1 simulation TCF/TEF', '1 test blanc', '1 session live', '30 messages IA']
+              : ['A1-A2 courses only', '1 voice simulation', '1 immigration simulation', '1 TCF/TEF simulation', '1 mock exam', '1 live session', '30 AI messages'],
+            maxVoiceSims: 1,
+            maxImmSims: 1,
+            maxTcfTefSims: 1,
+            maxTests: 1,
+            maxLiveSessions: 1,
+            maxAiMessages: 30,
+            eligibleLevels: ['A1', 'A2']
+          };
 
-          console.log('📡 Subscription plans loaded:', mappedPlans)
-          setPlans(mappedPlans)
+          const resolvedFreePlan = freePlanData ? {
+            tier: freePlanData.tier,
+            title: freePlanData.name || freePlanData.nameEn || fallbackFreePlan.title,
+            description: lang === 'fr'
+              ? (freePlanData.description || fallbackFreePlan.description)
+              : (freePlanData.descriptionEn || freePlanData.description || fallbackFreePlan.description),
+            features: freePlanData.features && freePlanData.features.length > 0 ? freePlanData.features : fallbackFreePlan.features,
+            maxVoiceSims: freePlanData.maxVoiceSims ?? fallbackFreePlan.maxVoiceSims,
+            maxImmSims: freePlanData.maxImmSims ?? fallbackFreePlan.maxImmSims,
+            maxTcfTefSims: freePlanData.maxTcfTefSims ?? fallbackFreePlan.maxTcfTefSims,
+            maxTests: freePlanData.maxTests ?? fallbackFreePlan.maxTests,
+            maxLiveSessions: freePlanData.maxLiveSessions ?? fallbackFreePlan.maxLiveSessions,
+            maxAiMessages: freePlanData.maxAiMessages ?? fallbackFreePlan.maxAiMessages,
+            eligibleLevels: freePlanData.eligibleLevels && freePlanData.eligibleLevels.length > 0
+              ? freePlanData.eligibleLevels
+              : fallbackFreePlan.eligibleLevels
+          } : fallbackFreePlan;
+
+          setPlans(paidPlans);
+          setFreePlan(resolvedFreePlan ? { ...resolvedFreePlan, icon: getPlanIcon('FREE') } : null);
+        } else if (plans.length === 0) {
+          setPlans([]);
         }
 
         // Load current user subscription
@@ -101,15 +142,16 @@ export default function SubscriptionPage() {
         // Simulation usage removed from abonnement page as requested
 
       } catch (error) {
-        console.error('Error loading subscription data:', error)
+        console.error('[SubscriptionPage] Error loading subscription data:', error)
         setError(t("Erreur lors du chargement des données", "Error loading data"))
       } finally {
         setLoading(false)
+        setPlansLoading(false)
       }
     }
 
     loadSubscriptionData()
-  }, [isAuthenticated, user, t])
+  }, [isAuthenticated, user, lang])
 
   // Handle subscription selection and payment
   const handleSubscribe = async (planType: PlanType) => {
@@ -202,64 +244,6 @@ export default function SubscriptionPage() {
         return new Date(today.setMonth(today.getMonth() + 1)).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-US")
     }
   }
-
-  const staticPlans = [
-    {
-      id: "essential" as PlanType,
-      icon: <Wallet className="h-6 w-6" />,
-      title: t("Essentiel", "Essential"),
-      description: t("Base pour démarrer", "Basics to get started"),
-      monthlyPrice: 4500,
-      maxSimulations: 25,
-      features: [
-        t("Cours fondamentaux (A1–B1)", "Core courses (A1–B1)"),
-        t("25 simulations par mois", "25 simulations per month"),
-        t("5 tests blancs par mois", "5 mock exams per month"),
-        t("2 sessions live par mois", "2 live sessions per month"),
-        t("Aperçu du fil social", "Social feed preview"),
-        t("Support par email", "Email support"),
-      ],
-      popular: false,
-    },
-    {
-      id: "premium" as PlanType,
-      icon: <Wallet className="h-6 w-6" />,
-      title: "Premium",
-      description: t("Tout inclus pour réussir", "All‑inclusive for success"),
-      monthlyPrice: 9500,
-      maxSimulations: 40,
-      features: [
-        t("Cours complets (A1–C2)", "Full courses (A1–C2)"),
-        t("40 simulations par mois", "40 simulations per month"),
-        t("Tests blancs illimités", "Unlimited mock exams"),
-        t("Sessions live illimitées", "Unlimited live sessions"),
-        t("Coach IA et feedback détaillé", "AI coach and detailed feedback"),
-        t("Analyses avancées", "Advanced analytics"),
-        t("Certificats de réussite", "Completion certificates"),
-        t("Support prioritaire", "Priority support"),
-      ],
-      popular: true,
-    },
-    {
-      id: "pro+" as PlanType,
-      icon: <Wallet className="h-6 w-6" />,
-      title: t("Pro+", "Pro+"),
-      description: t("Pour objectifs intensifs", "For intensive goals"),
-      monthlyPrice: 14500,
-      maxSimulations: 60,
-      features: [
-        t("Parcours personnalisés", "Personalized paths"),
-        t("60 simulations par mois", "60 simulations per month"),
-        t("Sessions 1-on-1 avec managers", "1-on-1 sessions with managers"),
-        t("Correction prioritaire", "Priority grading"),
-        t("Rapports détaillés", "Detailed reports"),
-        t("Accès anticipé aux nouveautés", "Early access to new features"),
-        t("Garantie de réussite", "Success guarantee"),
-        t("Support téléphonique", "Phone support"),
-      ],
-      popular: false,
-    },
-  ]
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat("fr-FR").format(price)
@@ -361,34 +345,63 @@ export default function SubscriptionPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {(plans.length > 0 ? plans : staticPlans).map((plan) => {
-            const isSelected = selectedPlan === plan.id
-            const isHovered = hoveredPlan === plan.id
-            const monthlyPrice = plan.monthlyPrice || 0
-            const price = getPrice(monthlyPrice)
-
-            return (
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          {plansLoading ? (
+            <>
+              <PlanSkeleton />
+              <PlanSkeleton />
+              <PlanSkeleton />
+              <PlanSkeleton />
+            </>
+          ) : (freePlan || plans.length > 0) ? (
+            <>
               <PlanCard
-                key={plan.id}
-                icon={plan.icon}
-                title={plan.title || plan.name || 'Plan'}
-                description={plan.description || ''}
-                price={price}
-                period={period}
-                features={plan.features || []}
-                eligibleLevels={plan.eligibleLevels || []}
-                highlight={plan.popular || false}
-                selected={isSelected}
-                hovered={isHovered}
-                onSelect={() => setSelectedPlan(plan.id as PlanType)}
-                onHover={() => setHoveredPlan(plan.id as PlanType)}
-                onLeave={() => setHoveredPlan(null)}
-                trial
-                cta={t("Sélectionner", "Select Plan")}
+                key="free"
+                icon={getPlanIcon('FREE')}
+                title={t("Gratuit", "Free")}
+                description={t("Découverte (A1-A2)", "Discovery (A1-A2)")}
+                price={0}
+                period="monthly"
+                features={lang === "fr"
+                  ? ['Cours A1-A2 uniquement', '1 simulation vocale', '1 simulation immigration', '1 simulation TCF/TEF', '1 test blanc', '1 session live', '30 messages IA']
+                  : ['A1-A2 courses only', '1 voice simulation', '1 immigration simulation', '1 TCF/TEF simulation', '1 mock exam', '1 live session', '30 AI messages']}
+                eligibleLevels={['A1', 'A2']}
+                highlight={false}
+                cta={t("Inclus", "Included")}
               />
-            )
-          })}
+              {plans.map((plan) => {
+                const isSelected = selectedPlan === plan.id
+                const isHovered = hoveredPlan === plan.id
+                const monthlyPrice = plan.monthlyPrice || 0
+                const price = getPrice(monthlyPrice)
+
+                return (
+                  <PlanCard
+                    key={plan.id}
+                    icon={getPlanIcon(plan.tier)}
+                    title={plan.title || plan.name || 'Plan'}
+                    description={plan.description || ''}
+                    price={price}
+                    period={period}
+                    features={plan.features || []}
+                    eligibleLevels={plan.eligibleLevels || []}
+                    highlight={plan.popular || false}
+                    selected={isSelected}
+                    hovered={isHovered}
+                    onSelect={() => setSelectedPlan(plan.id as PlanType)}
+                    onHover={() => setHoveredPlan(plan.id as PlanType)}
+                    onLeave={() => setHoveredPlan(null)}
+                    trial
+                    cta={t("Sélectionner", "Select Plan")}
+                  />
+                )
+              })}
+            </>
+          ) : (
+            <div className="col-span-4 text-center py-12 text-muted-foreground">
+              {t("Aucun forfait disponible.", "No plans available.")}
+            </div>
+          )}
         </div>
 
         {selectedPlan && (
@@ -437,9 +450,18 @@ export default function SubscriptionPage() {
                   <th className="border border-gray-200 dark:border-gray-700 p-4 text-left text-foreground">
                     {t("Fonctionnalités", "Features")}
                   </th>
-                  <th className="border border-gray-200 dark:border-gray-700 p-4 text-center">Essential</th>
-                  <th className="border border-gray-200 dark:border-gray-700 p-4 text-center bg-[#007BFF]/10">Premium</th>
-                  <th className="border border-gray-200 dark:border-gray-700 p-4 text-center">Pro+</th>
+                  <th className="border border-gray-200 dark:border-gray-700 p-4 text-center text-sm font-semibold text-muted-foreground">
+                    {freePlan?.title || t("Gratuit", "Free")}
+                  </th>
+                  <th className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {essentialPlan?.title || 'Essential'}
+                  </th>
+                  <th className="border border-gray-200 dark:border-gray-700 p-4 text-center bg-[#007BFF]/10">
+                    {premiumPlan?.title || 'Premium'}
+                  </th>
+                  <th className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {proPlan?.title || 'Pro'}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -447,14 +469,17 @@ export default function SubscriptionPage() {
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground font-medium">
                     {t("Niveaux linguistiques couverts", "Eligible Language Levels")}
                   </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center font-semibold text-muted-foreground">
+                    {(freePlan?.eligibleLevels || ['A1', 'A2']).join(", ")}
+                  </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center font-semibold text-[#007BFF]">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.eligibleLevels?.join(", ") || "A1, A2, B1") : "A1, A2, B1"}
+                    {essentialPlan?.eligibleLevels?.join(", ") || "—"}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center font-semibold text-[#007BFF] bg-[#007BFF]/5">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.eligibleLevels?.join(", ") || "A1 - C2") : "A1 - C2"}
+                    {premiumPlan?.eligibleLevels?.join(", ") || "—"}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center font-semibold text-[#007BFF]">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.eligibleLevels?.join(", ") || "A1 - C2") : "A1 - C2"}
+                    {proPlan?.eligibleLevels?.join(", ") || "—"}
                   </td>
                 </tr>
                 <tr>
@@ -464,9 +489,11 @@ export default function SubscriptionPage() {
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
                 </tr>
                 <tr>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">{t("Cours B1-C2", "B1-C2 courses")}</td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">—</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">B1 {t("seulement", "only")}</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
@@ -476,13 +503,16 @@ export default function SubscriptionPage() {
                     {t("Simulations Vocales", "Voice Simulations")}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxVoiceSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxVoiceSims || "—") : "5"}
+                    {formatLimit(freePlan?.maxVoiceSims)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxVoiceSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxVoiceSims || "—") : "10"}
+                    {formatLimit(essentialPlan?.maxVoiceSims)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxVoiceSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxVoiceSims || "—") : "20"}
+                    {formatLimit(premiumPlan?.maxVoiceSims)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(proPlan?.maxVoiceSims)}
                   </td>
                 </tr>
                 <tr>
@@ -490,13 +520,16 @@ export default function SubscriptionPage() {
                     {t("Simulations Immigration", "Immigration Simulations")}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxImmSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxImmSims || "—") : "5"}
+                    {formatLimit(freePlan?.maxImmSims)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxImmSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxImmSims || "—") : "15"}
+                    {formatLimit(essentialPlan?.maxImmSims)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxImmSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxImmSims || "—") : "25"}
+                    {formatLimit(premiumPlan?.maxImmSims)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(proPlan?.maxImmSims)}
                   </td>
                 </tr>
                 <tr>
@@ -504,13 +537,16 @@ export default function SubscriptionPage() {
                     {t("Pratiques TCF/TEF", "TCF/TEF Practice")}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTcfTefSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTcfTefSims || "—") : "2"}
+                    {formatLimit(freePlan?.maxTcfTefSims)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTcfTefSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTcfTefSims || "—") : "5"}
+                    {formatLimit(essentialPlan?.maxTcfTefSims)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTcfTefSims === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTcfTefSims || "—") : "10"}
+                    {formatLimit(premiumPlan?.maxTcfTefSims)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(proPlan?.maxTcfTefSims)}
                   </td>
                 </tr>
                 <tr>
@@ -518,25 +554,55 @@ export default function SubscriptionPage() {
                     {t("Tests blancs", "Mock exams")}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTests === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'essential' || p.tier === 'ESSENTIAL')?.maxTests || "—") : "5"}
+                    {formatLimit(freePlan?.maxTests)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTests === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'premium' || p.tier === 'PREMIUM')?.maxTests || "—") : t("Sans limite", "No limit")}
+                    {formatLimit(essentialPlan?.maxTests)}
                   </td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
-                    {plans.length > 0 ? (plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTests === -1 ? t("Illimité", "Unlimited") : plans.find(p => p.id === 'pro' || p.tier === 'PRO' || p.id === 'pro+')?.maxTests || "—") : t("Sans limite", "No limit")}
+                    {formatLimit(premiumPlan?.maxTests)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(proPlan?.maxTests)}
                   </td>
                 </tr>
                 <tr>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">{t("Sessions live", "Live sessions")}</td>
-                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">{t("2/semaine (limite B1)", "2/week (B1 limit)")}</td>
-                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">{t("5/semaine (tous niveaux)", "5/week (all levels)")}</td>
-                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">{t("5/semaine (tous niveaux) + 1-on-1", "5/week (all levels) + 1-on-1")}</td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(freePlan?.maxLiveSessions)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(essentialPlan?.maxLiveSessions)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(premiumPlan?.maxLiveSessions)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(proPlan?.maxLiveSessions)}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">
+                    {t("Messages IA", "AI Messages")}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(freePlan?.maxAiMessages)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(essentialPlan?.maxAiMessages)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(premiumPlan?.maxAiMessages)}
+                  </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">
+                    {formatLimit(proPlan?.maxAiMessages)}
+                  </td>
                 </tr>
                 <tr>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-foreground">
                     {t("Feedback IA avancé", "Advanced AI feedback")}
                   </td>
+                  <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">—</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">—</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
                   <td className="border border-gray-200 dark:border-gray-700 p-4 text-center">✓</td>
@@ -548,6 +614,29 @@ export default function SubscriptionPage() {
       </main>
     </PageShell>
   )
+}
+
+function PlanSkeleton() {
+  return (
+    <Card className="relative bg-card border-gray-200 dark:border-gray-700">
+      <CardHeader className="space-y-3">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-4 w-full" />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Skeleton className="h-10 w-40" />
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+        </div>
+        <Skeleton className="h-10 w-full" />
+      </CardContent>
+    </Card>
+  );
 }
 
 function PlanCard({

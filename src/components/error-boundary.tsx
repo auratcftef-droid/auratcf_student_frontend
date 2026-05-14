@@ -49,11 +49,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     
     this.setState({
       error,
-      errorInfo: errorInfo.componentStack,
+      errorInfo: errorInfo.componentStack || null,
     })
 
     // Call onError callback if provided
-    this.props.onError?.(error, errorInfo.componentStack)
+    this.props.onError?.(error, errorInfo.componentStack || '')
 
     // In development, log detailed error info
     if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development') {

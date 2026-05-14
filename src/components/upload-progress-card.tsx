@@ -177,7 +177,7 @@ export function UploadProgressCard({
                 <Play className="w-4 h-4" />
               </Button>
             )}
-            {(upload.status !== 'completed' || upload.status === 'error') && (
+            {upload.status !== 'completed' && (
               <Button
                 variant="ghost"
                 size="icon"

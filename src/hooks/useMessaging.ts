@@ -221,9 +221,9 @@ export function useMessaging(options: UseMessagingOptions = {}): MessagingState 
 
     try {
       setLoading(true);
-      const response = await messageService.getMessages({ roomId });
+      const response = await messageService.getMessages(roomId);
       if (response.success && response.data) {
-        setMessages(response.data.messages || []);
+        setMessages(Array.isArray(response.data) ? response.data : (response.data as any).messages || []);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load messages');
@@ -364,7 +364,7 @@ export function useMessaging(options: UseMessagingOptions = {}): MessagingState 
   const getMessageStatus = async (messageId: string): Promise<MessageStatus | null> => {
     try {
       const response = await messageService.getMessageStatus(messageId);
-      return response.success ? response.data : null;
+      return response.success && response.data ? (response.data as MessageStatus) : null;
     } catch (err) {
       console.error('Failed to get message status:', err);
       return null;

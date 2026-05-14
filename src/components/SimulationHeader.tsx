@@ -71,6 +71,8 @@ export function SimulationHeader({ currentPage = 'dashboard', type = 'voice' }: 
       if (pathname?.includes('/booking')) return 'booking';
       if (pathname?.includes('/documents')) return 'documents';
       if (pathname?.includes('/results')) return 'results';
+      if (pathname?.includes('/usage')) return 'usage';
+      if (pathname?.includes('/voice')) return 'voice';
       return 'dashboard';
     } else {
       if (pathname?.includes('/booking')) return 'booking';
@@ -93,8 +95,10 @@ export function SimulationHeader({ currentPage = 'dashboard', type = 'voice' }: 
   const immigrationRoutes = [
     { href: '/immigration-simulations', label: t_('Tableau de bord', 'Dashboard'), page: 'dashboard' },
     { href: '/immigration-simulations/booking', label: t_('Réserver', 'Book'), page: 'booking' },
-    { href: '/immigration-simulations/documents', label: t_('Agents', 'Agents'), page: 'documents' },
+    { href: '/immigration-simulations/documents', label: t_('Documents', 'Documents'), page: 'documents' },
     { href: '/immigration-simulations/results', label: t_('Résultats', 'Results'), page: 'results' },
+    { href: '/immigration-simulations/usage', label: t_('Utilisation', 'Usage'), page: 'usage' },
+    { href: '/immigration-simulations/voice', label: t_('Voix', 'Voice'), page: 'voice' },
   ];
 
   const routes = type === 'immigration' ? immigrationRoutes : voiceRoutes;

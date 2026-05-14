@@ -1,16 +1,18 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Clock, Sun, Moon, Sunrise, Sunset, Flame, Target } from "lucide-react"
+import { Clock, Sun, Moon, Sunrise, Sunset, Flame, Target, Cloud, CloudRain, CloudSnow, CloudLightning, CloudDrizzle, CloudFog } from "lucide-react"
 import { useLang } from "./language-provider"
 import { useSession } from "./use-session"
 import { useStudySession } from "@/contexts/StudySessionContext"
 import { apiClient } from "@/lib/api-client"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Play } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
+import { usePusher } from "@/hooks/usePusher"
 
 const motivationalQuotes = [
   {
@@ -46,10 +48,14 @@ export default function PersonalizedGreeting() {
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [aiMessages, setAiMessages] = useState<any>(null)
   const [loadingData, setLoadingData] = useState(true)
-  const [userLocation, setUserLocation] = useState<{ city: string, country: string } | null>(null)
+  const { pusher, isConnected } = usePusher()
+  const dashboardChannelRef = useRef<any>(null)
+  const [userLocation, setUserLocation] = useState<{ city: string, country: string, lat?: number, lon?: number } | null>(null)
+  const [weather, setWeather] = useState<{ temperature: number, condition: string, icon: React.ReactNode } | null>(null)
+  const [loadingWeather, setLoadingWeather] = useState(false)
 
   // Declare functions first
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (forceRefresh = false) => {
     try {
       const response = await apiClient.get('/home/dashboard')
       if (response.success) {
@@ -62,7 +68,7 @@ export default function PersonalizedGreeting() {
     }
   }
 
-  const fetchAIMessages = async () => {
+  const fetchAIMessages = async (forceRefresh = false) => {
     try {
       const response = await apiClient.get('/home/ai-messages')
       if (response.success) {
@@ -92,7 +98,9 @@ export default function PersonalizedGreeting() {
               const country = data.countryName || "Cameroun";
 
               console.log("✅ Geolocation success! Target city:", city);
-              setUserLocation({ city, country });
+              setUserLocation({ city, country, lat: latitude, lon: longitude });
+              // Fetch real weather using coordinates
+              fetchWeather(latitude, longitude);
 
               // Update backend profile if we found a city that isn't the default error "Douala"
               if (city && city !== user?.city) {
@@ -112,6 +120,50 @@ export default function PersonalizedGreeting() {
       } else {
         fetchIpFallback();
       }
+    };
+
+    const fetchWeather = async (lat: number, lon: number) => {
+      setLoadingWeather(true);
+      try {
+        const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+        const data = await response.json();
+        if (data.current_weather) {
+          const temp = Math.round(data.current_weather.temperature);
+          const code = data.current_weather.weathercode;
+          setWeather({
+            temperature: temp,
+            condition: getWeatherCondition(code),
+            icon: getWeatherIcon(code)
+          });
+        }
+      } catch (error) {
+        console.warn('Weather fetch failed:', error);
+      } finally {
+        setLoadingWeather(false);
+      }
+    };
+
+    const getWeatherCondition = (code: number): string => {
+      if (code === 0) return lang === 'fr' ? 'Ciel dégagé' : 'Clear sky';
+      if (code >= 1 && code <= 3) return lang === 'fr' ? 'Partiellement nuageux' : 'Partly cloudy';
+      if (code >= 45 && code <= 48) return lang === 'fr' ? 'Brumeux' : 'Foggy';
+      if (code >= 51 && code <= 57) return lang === 'fr' ? 'Pluie légère' : 'Drizzle';
+      if (code >= 61 && code <= 67) return lang === 'fr' ? 'Pluvieux' : 'Rainy';
+      if (code >= 71 && code <= 77) return lang === 'fr' ? 'Neige' : 'Snow';
+      if (code >= 80 && code <= 82) return lang === 'fr' ? 'Averses' : 'Showers';
+      if (code >= 95 && code <= 99) return lang === 'fr' ? 'Orage' : 'Thunderstorm';
+      return lang === 'fr' ? 'Variable' : 'Variable';
+    };
+
+    const getWeatherIcon = (code: number): React.ReactNode => {
+      if (code === 0) return <Sun className="h-5 w-5 text-yellow-500" />;
+      if (code >= 1 && code <= 3) return <Cloud className="h-5 w-5 text-gray-400" />;
+      if (code >= 45 && code <= 48) return <CloudFog className="h-5 w-5 text-gray-400" />;
+      if (code >= 51 && code <= 67) return <CloudRain className="h-5 w-5 text-blue-400" />;
+      if (code >= 71 && code <= 77) return <CloudSnow className="h-5 w-5 text-blue-300" />;
+      if (code >= 80 && code <= 82) return <CloudDrizzle className="h-5 w-5 text-blue-400" />;
+      if (code >= 95 && code <= 99) return <CloudLightning className="h-5 w-5 text-purple-500" />;
+      return <Sun className="h-5 w-5 text-yellow-500" />;
     };
 
     const fetchIpFallback = async () => {
@@ -166,6 +218,59 @@ export default function PersonalizedGreeting() {
     }
   }, [isAuthenticated, user])
 
+  // Pusher subscription for real-time dashboard updates
+  useEffect(() => {
+    if (!pusher || !isConnected || !user) return
+
+    const channelName = `private-${user.id}`
+    const channel = pusher.subscribe(channelName)
+    dashboardChannelRef.current = channel
+
+    // Listen for dashboard updates
+    channel.bind('dashboard-updated', (data: any) => {
+      console.log('Dashboard update received via Pusher:', data)
+      if (data.dashboardData) {
+        setDashboardData(data.dashboardData)
+        const cacheKey = `dashboard_${user.id}`
+        localStorage.setItem(cacheKey, JSON.stringify(data.dashboardData))
+        localStorage.setItem(`${cacheKey}_timestamp`, Date.now().toString())
+      }
+      if (data.aiMessages) {
+        setAiMessages(data.aiMessages)
+        const cacheKey = `ai_messages_${user.id}`
+        localStorage.setItem(cacheKey, JSON.stringify(data.aiMessages))
+        localStorage.setItem(`${cacheKey}_timestamp`, Date.now().toString())
+      }
+    })
+
+    // Listen for XP updates
+    channel.bind('xp-updated', (data: any) => {
+      console.log('XP update received via Pusher:', data)
+      if (dashboardData) {
+        setDashboardData({
+          ...dashboardData,
+          user: {
+            ...dashboardData.user,
+            totalXP: data.totalXP || dashboardData.user.totalXP,
+            weeklyXP: data.weeklyXP || dashboardData.user.weeklyXP,
+            monthlyXP: data.monthlyXP || dashboardData.user.monthlyXP
+          }
+        })
+      }
+    })
+
+    // Listen for study session updates
+    channel.bind('study-session-updated', (data: any) => {
+      console.log('Study session update received via Pusher:', data)
+      fetchDashboardData(true) // Force refresh on session updates
+    })
+
+    return () => {
+      channel.unbind_all()
+      pusher.unsubscribe(channelName)
+    }
+  }, [pusher, isConnected, user, dashboardData])
+
   // Monument Images (Updated with valid paths)
   const monumentImages = [
     "/images/monument2.jpg",
@@ -191,6 +296,31 @@ export default function PersonalizedGreeting() {
   // -- EARLY RETURN AFTER HOOKS --
   if (!mounted || !isAuthenticated || !user) {
     return null
+  }
+
+  // Loading skeleton
+  if (loadingData) {
+    return (
+      <section className="relative overflow-hidden border-b border-gray-200">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-900 dark:via-gray-950 dark:to-gray-900" />
+        <div className="container relative mx-auto max-w-screen-2xl px-4 md:px-8 py-8">
+          <div className="grid lg:grid-cols-3 gap-6 items-start">
+            <div className="lg:col-span-2 space-y-6">
+              <Skeleton className="h-10 w-72" />
+              <Skeleton className="h-6 w-96" />
+              <Skeleton className="h-4 w-full max-w-lg" />
+            </div>
+            <div className="space-y-4">
+              <Skeleton className="h-8 w-40" />
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-6 w-full" />
+              <Skeleton className="h-6 w-full" />
+            </div>
+          </div>
+        </div>
+      </section>
+    )
   }
 
   const hour = currentTime.getHours()
@@ -233,11 +363,6 @@ export default function PersonalizedGreeting() {
   const timeInfo = getGreeting()
   const randomQuote = aiMessages?.motivation || motivationalQuotes[Math.floor(Math.random() * motivationalQuotes.length)]
 
-  // Debug AI messages
-  console.log('AI Messages:', aiMessages)
-  console.log('Dashboard Data:', dashboardData)
-
-
   const formatTime = (time: Date) => {
     return time.toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-US", {
       hour: '2-digit',
@@ -260,28 +385,28 @@ export default function PersonalizedGreeting() {
 
   return (
     <section className="relative overflow-hidden border-b border-gray-200 transition-all duration-1000">
-      {/* Blurred Background Image with Overlay */}
-      <div className="absolute inset-0 -z-10 bg-gray-100 dark:bg-gray-950 overflow-hidden">
+      {/* Background: CSS gradient base with monument image overlay */}
+      <div className="absolute inset-0 -z-10 overflow-hidden">
+        {/* Base gradient - always visible even if images fail */}
+        <div className="absolute inset-0 bg-gradient-to-br from-gray-50 via-white to-gray-100 dark:from-gray-900 dark:via-gray-950 dark:to-gray-900" />
+        {/* Monument image overlay */}
         <AnimatePresence mode="wait">
           <motion.img
             key={currentImageIndex}
             src={monumentImages[currentImageIndex]}
             alt="Monument background"
             initial={{ opacity: 0, x: 20, scale: 1.05 }}
-            animate={{ opacity: 0.5, x: 0, scale: 1 }}
+            animate={{ opacity: 0.15, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: -20, scale: 0.95 }}
             transition={{ duration: 1.5, ease: "easeInOut" }}
-            className="absolute inset-0 w-full h-full object-cover blur-[0px] opacity-80 dark:opacity-50"
+            className="absolute inset-0 w-full h-full object-cover"
             onError={(e) => {
               const target = e.target as HTMLImageElement;
-              console.error("❌ Image load failed:", target.src);
-              // Fallback to a known valid monument if one fails
-              target.src = "/images/monument2.jpg";
+              // Hide failed image, gradient remains visible
+              target.style.display = 'none';
             }}
           />
         </AnimatePresence>
-        {/* White overlay to ensure text readability */}
-        <div className="absolute inset-0 bg-white/60 dark:bg-black/60" />
       </div>
 
       <div className="container relative mx-auto max-w-screen-2xl px-4 md:px-8 py-8">
@@ -301,11 +426,31 @@ export default function PersonalizedGreeting() {
                   </p>
                 </div>
 
-                {/* Streak Badge */}
-                <div className="flex flex-col items-center p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-100 dark:border-gray-800">
-                  <Flame className="h-6 w-6 text-[#2ECC71] mb-1" />
-                  <span className="font-bold text-gray-900 dark:text-white text-lg">{dashboardData?.daysOnPlatform || 1}</span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">{lang === "fr" ? "Jours" : "Days"}</span>
+                {/* Right side: Streak + Weather stacked vertically */}
+                <div className="flex flex-col gap-3">
+                  {/* Streak Badge */}
+                  <div className="flex flex-col items-center p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-100 dark:border-gray-800">
+                    <Flame className="h-6 w-6 text-[#2ECC71] mb-1" />
+                    <span className="font-bold text-gray-900 dark:text-white text-lg">{dashboardData?.analytics?.studyStreak || 0}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">{lang === "fr" ? "Série de jours d'étude" : "Study streak"}</span>
+                  </div>
+
+                  {/* Weather Card */}
+                  {weather && (
+                    <div className="flex flex-col items-center p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-100 dark:border-gray-800">
+                      <div className="flex items-center gap-2 mb-1">
+                        {weather.icon}
+                        <span className="font-bold text-gray-900 dark:text-white text-lg">{weather.temperature}°C</span>
+                      </div>
+                      <span className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">{weather.condition}</span>
+                    </div>
+                  )}
+                  {loadingWeather && (
+                    <div className="flex flex-col items-center p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-100 dark:border-gray-800">
+                      <Skeleton className="h-5 w-5 rounded-full mb-1" />
+                      <Skeleton className="h-4 w-16" />
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -352,7 +497,7 @@ export default function PersonalizedGreeting() {
                     {lang === "fr" ? "XP Gagnés" : "XP Earned"}
                   </span>
                   <span className="text-xl font-bold text-[#2ECC71]">
-                    {dashboardData?.totalXp || 0} XP
+                    {dashboardData?.user?.totalXP ?? 0} XP
                   </span>
                 </div>
               </div>
@@ -363,19 +508,21 @@ export default function PersonalizedGreeting() {
                   <span className="text-xs text-gray-500 uppercase tracking-wide">
                     {lang === "fr" ? "Session d'étude" : "Study Session"}
                   </span>
-                  {studySession?.targetTime && (
+                  {studySession?.isActive && studySession?.timeRemaining ? (
                     <span className="text-xs font-medium text-gray-900 dark:text-white">
-                      {Math.floor(studyTimer / 60)}:{(studyTimer % 60).toString().padStart(2, '0')} / {Math.floor(studySession.targetTime / 60)} min
+                      {Math.floor(studyTimer / 60)}:{(studyTimer % 60).toString().padStart(2, '0')} / {Math.floor(studySession.timeRemaining / 60)} min
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
-                {/* Progress Bar */}
-                {studySession?.isActive && studySession?.targetTime ? (
+                {/* Progress Bar or Today Total */}
+                {studySession === null ? (
+                  <Skeleton className="h-6 w-24" />
+                ) : studySession?.isActive && studySession?.timeRemaining ? (
                   <div className="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
                     <div
                       className="bg-[#2ECC71] h-1.5 rounded-full transition-all duration-500"
-                      style={{ width: `${Math.max(0, ((studySession.targetTime - studyTimer) / studySession.targetTime) * 100)}%` }}
+                      style={{ width: `${Math.min(100, (studyTimer / studySession.timeRemaining) * 100)}%` }}
                     ></div>
                   </div>
                 ) : (

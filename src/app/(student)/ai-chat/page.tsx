@@ -49,6 +49,22 @@ export default function AIChatPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [questionBankContext, setQuestionBankContext] = useState<any[]>([])
   const [questionBankLoading, setQuestionBankLoading] = useState(false)
+  const [showMobileMenu, setShowMobileMenu] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowMobileMenu(false)
+      }
+    }
+
+    if (showMobileMenu) {
+      document.addEventListener('mousedown', handleClickOutside)
+      return () => document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [showMobileMenu])
   
   // SWR for fast data fetching
   const { data: apiStatusRes } = useApi<{
@@ -323,8 +339,8 @@ export default function AIChatPage() {
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
       <div className="flex flex-col md:flex-row h-full w-full p-2 md:p-4 gap-2 md:gap-4">
-        {/* Sidebar */}
-        <aside className="flex flex-col w-full md:max-w-xs h-full rounded-xl glassmorphism">
+        {/* Sidebar - Desktop always visible, Mobile hidden */}
+        <aside className="flex flex-col w-full md:max-w-xs h-full rounded-xl glassmorphism hidden md:flex">
           <div className="flex flex-col h-full p-4 gap-6">
             <div className="flex items-center gap-3">
               {user && (
@@ -406,7 +422,7 @@ export default function AIChatPage() {
 
         {/* Main Chat */}
         <main className="flex-1 flex flex-col h-full rounded-xl glassmorphism overflow-hidden">
-          <header className="p-4 border-b border-black/10 dark:border-white/10 flex justify-between items-center bg-white/5">
+          <header className="p-4 border-b border-black/10 dark:border-white/10 flex justify-between items-center bg-white/5 relative">
             <div className="flex items-center gap-3">
               <div className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-emerald-500/30">
                 <Image
@@ -424,14 +440,83 @@ export default function AIChatPage() {
                 </div>
               </div>
             </div>
-            <Button onClick={startNewChat} size="sm" className="rounded-full bg-emerald-500 hover:bg-emerald-600 text-black px-4">
-              <Plus className="w-4 h-4 mr-1" /> {t("Nouveau", "New")}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setShowMobileMenu(!showMobileMenu)}
+                size="sm"
+                className="md:hidden rounded-full bg-emerald-500 hover:bg-emerald-600 text-black p-2"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </Button>
+              <Button onClick={startNewChat} size="sm" className="hidden md:block rounded-full bg-emerald-500 hover:bg-emerald-600 text-black px-4">
+                <Plus className="w-4 h-4 mr-1" /> {t("Nouveau", "New")}
+              </Button>
+            </div>
           </header>
+
+          {/* Mobile Dropdown Menu */}
+          {showMobileMenu && (
+            <div ref={dropdownRef} className="md:hidden absolute top-full right-0 w-80 max-w-[90vw] bg-white dark:bg-[#1e2d24] rounded-b-xl shadow-2xl border border-emerald-500/20 z-[100] p-4 mt-1">
+              <Button
+                onClick={() => {
+                  startNewChat()
+                  setShowMobileMenu(false)
+                }}
+                size="sm"
+                className="w-full rounded-full bg-emerald-500 hover:bg-emerald-600 text-black px-4 mb-4"
+              >
+                <Plus className="w-4 h-4 mr-1" /> {t("Nouveau", "New")}
+              </Button>
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5f8c6e]" />
+                <Input
+                  className="pl-10 rounded-full border-none glassmorphism bg-transparent focus-visible:ring-1 focus-visible:ring-emerald-500"
+                  placeholder={t("Rechercher...", "Search...")}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <div className="flex items-center gap-2 px-2 text-[#111111] dark:text-white font-medium text-sm mb-3">
+                <History className="w-4 h-4" /> {t("Historique", "History")}
+              </div>
+              <div className="max-h-64 overflow-y-auto space-y-2">
+                {historyLoading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="h-16 rounded-lg glassmorphism animate-pulse" />
+                  ))
+                ) : filteredConversations.length === 0 ? (
+                  <div className="text-center py-8 text-sm text-[#5f8c6e]">{t("Pas de conversations", "No conversations")}</div>
+                ) : (
+                  filteredConversations.map((conv) => (
+                    <div
+                      key={conv.id}
+                      onClick={() => {
+                        loadConversation(conv.id)
+                        setShowMobileMenu(false)
+                      }}
+                      className={`p-3 rounded-lg glassmorphism cursor-pointer transition-all hover:bg-emerald-500/10 ${
+                        currentChatId === conv.id ? 'bg-emerald-500/20 border-emerald-500/30' : ''
+                      }`}
+                    >
+                      <div className="flex justify-between items-start mb-1">
+                        <h3 className="text-sm font-medium truncate pr-6 text-[#111111] dark:text-white">{conv.title}</h3>
+                        <span className="text-[10px] text-[#5f8c6e]">{formatTimestamp(conv.timestamp)}</span>
+                      </div>
+                      <p className="text-xs text-[#5f8c6e] truncate">
+                        {conv.lastMessageRole === 'assistant' ? 'AI: ' : 'You: '}{conv.lastMessage}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
 
           <div ref={chatContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-black/5 dark:bg-emerald-950/20 relative">
             <div className="chat-background" />
-            
+
             <div className="relative z-10 w-full space-y-4">
               {messages.length === 0 && !loading && (
               <div className="h-full flex flex-col items-center justify-center text-center p-8 opacity-50">
@@ -466,10 +551,10 @@ export default function AIChatPage() {
                       </>
                     )}
                   </Avatar>
-                  
+
                   <div className={`max-w-[75%] md:max-w-[70%] p-3 rounded-2xl shadow-sm ${
-                    msg.role === 'user' 
-                      ? 'bg-emerald-500 text-black rounded-tr-none' 
+                    msg.role === 'user'
+                      ? 'bg-emerald-500 text-black rounded-tr-none'
                       : 'bg-white dark:bg-[#1e2d24] text-[#111111] dark:text-white rounded-tl-none border border-emerald-500/10'
                   }`}>
                     <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
@@ -515,8 +600,8 @@ export default function AIChatPage() {
                 onClick={sendMessage}
                 disabled={loading || isTyping}
                 className={`rounded-full size-12 p-0 transition-transform duration-200 active:scale-95 cursor-pointer no-outline ${
-                  currentMessage.trim() 
-                    ? 'bg-[#25D366] hover:bg-[#128C7E] text-white shadow-lg' 
+                  currentMessage.trim()
+                    ? 'bg-[#25D366] hover:bg-[#128C7E] text-white shadow-lg'
                     : 'bg-transparent hover:bg-black/5 dark:hover:bg-white/5 text-[#25D366] dark:text-[#25D366]'
                 }`}
               >

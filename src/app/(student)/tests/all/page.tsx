@@ -28,6 +28,7 @@ interface Test {
   questionCount: number;
   completionCount: number;
   averageScore: number;
+  tags?: string[];
   difficulty: number;
   hasAIFeedback: boolean;
   isOfficial: boolean;
@@ -112,7 +113,7 @@ export default function AllTestsPage() {
         test.titleEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
         test.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
         test.descriptionEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        test.tags.some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()))
+        test.tags?.some((tag: string) => tag.toLowerCase().includes(searchQuery.toLowerCase()))
 
       const matchesType = selectedType === "all" || test.type === selectedType
       const matchesLevel = selectedLevel === "all" || test.level === selectedLevel

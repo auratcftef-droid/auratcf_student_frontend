@@ -317,44 +317,37 @@ function ResultsPageContent() {
     {
       key: 'fluency',
       label: t_("Fluidité", "Fluency"),
-      score: displaySimulation?.fluencyScore ?? detailedAnalysis?.fluencyScore ?? null,
+      score: detailedAnalysis?.fluencyScore ?? displaySimulation?.fluencyScore ?? null,
       strengths: detailedAnalysis?.strengthsByCategory?.fluency || [],
       weaknesses: detailedAnalysis?.weaknessesByCategory?.fluency || []
     },
     {
       key: 'grammar',
       label: t_("Grammaire", "Grammar"),
-      score: displaySimulation?.grammarScore ?? detailedAnalysis?.grammarScore ?? null,
+      score: detailedAnalysis?.grammarScore ?? displaySimulation?.grammarScore ?? null,
       strengths: detailedAnalysis?.strengthsByCategory?.grammar || [],
       weaknesses: detailedAnalysis?.weaknessesByCategory?.grammar || []
     },
     {
       key: 'vocabulary',
       label: t_("Vocabulaire", "Vocabulary"),
-      score: displaySimulation?.vocabularyScore ?? detailedAnalysis?.vocabularyScore ?? null,
+      score: detailedAnalysis?.vocabularyScore ?? displaySimulation?.vocabularyScore ?? null,
       strengths: detailedAnalysis?.strengthsByCategory?.vocabulary || [],
       weaknesses: detailedAnalysis?.weaknessesByCategory?.vocabulary || []
     },
     {
       key: 'pronunciation',
       label: t_("Prononciation", "Pronunciation"),
-      score: displaySimulation?.pronunciationScore ?? detailedAnalysis?.pronunciationScore ?? null,
+      score: detailedAnalysis?.pronunciationScore ?? displaySimulation?.pronunciationScore ?? null,
       strengths: detailedAnalysis?.strengthsByCategory?.pronunciation || [],
       weaknesses: detailedAnalysis?.weaknessesByCategory?.pronunciation || []
     },
     {
       key: 'coherence',
       label: t_("Cohérence", "Coherence"),
-      score: displaySimulation?.coherenceScore ?? detailedAnalysis?.coherenceScore ?? null,
+      score: detailedAnalysis?.coherenceScore ?? displaySimulation?.coherenceScore ?? null,
       strengths: detailedAnalysis?.strengthsByCategory?.coherence || [],
       weaknesses: detailedAnalysis?.weaknessesByCategory?.coherence || []
-    },
-    {
-      key: 'tenses',
-      label: t_("Temps Verbaux", "Verb Tenses"),
-      score: displaySimulation?.resultsData?.tensesScore ?? detailedAnalysis?.tensesScore ?? null,
-      strengths: detailedAnalysis?.strengthsByCategory?.tenses || detailedAnalysis?.detectedTenses || [],
-      weaknesses: detailedAnalysis?.weaknessesByCategory?.tenses || detailedAnalysis?.tenseErrors || []
     }
   ];
 
@@ -702,43 +695,61 @@ function ResultsPageContent() {
                 <p className="text-sm text-muted-foreground mb-4">
                   {t_("Commentaires générés par l'IA pour guider votre progression.", "AI-generated comments to guide your next steps.")}
                 </p>
-                {aiFeedback ? (
-                  <div className="space-y-4">
-                    {aiFeedback.strengths && aiFeedback.strengths.length > 0 && (
-                      <div className="rounded-xl border border-emerald-200/60 bg-emerald-50/60 px-4 py-3">
-                        <p className="text-xs uppercase tracking-wide text-emerald-700">{t_("Points forts", "Strengths")}</p>
-                        <p className="text-sm text-foreground mt-1">{aiFeedback.strengths.join(' ')} </p>
-                      </div>
-                    )}
-                    {aiFeedback.weaknesses && aiFeedback.weaknesses.length > 0 && (
-                      <div className="rounded-xl border border-rose-200/60 bg-rose-50/60 px-4 py-3">
-                        <p className="text-xs uppercase tracking-wide text-rose-700">{t_("Axes sensibles", "Weak spots")}</p>
-                        <p className="text-sm text-foreground mt-1">{aiFeedback.weaknesses.join(' ')}</p>
-                      </div>
-                    )}
-                    {aiFeedback.recommendations && aiFeedback.recommendations.length > 0 && (
-                      <div className="rounded-xl border border-blue-200/60 bg-blue-50/60 px-4 py-3">
-                        <p className="text-xs uppercase tracking-wide text-blue-700">
-                          {t_("Recommandations IA", "AI recommendations")}
-                        </p>
-                        <ul className="mt-2 space-y-1 text-sm text-foreground">
-                          {aiFeedback.recommendations.slice(0, 4).map((rec, index) => (
-                            <li key={index}>{rec}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {aiFeedback.overallFeedback && (
-                      <div className="rounded-xl border border-muted/40 bg-muted/10 px-4 py-3 text-sm text-muted-foreground">
-                        {aiFeedback.overallFeedback}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {t_("Aucun commentaire IA disponible pour cette session.", "No AI feedback available for this session.")}
-                  </p>
-                )}
+                {/* Use aiFeedbacks if available, otherwise fall back to resultsData/detailedAnalysis */}
+                {(() => {
+                  const feedbackSource = aiFeedback || {
+                    strengths: detailedAnalysis?.strengths || [],
+                    weaknesses: detailedAnalysis?.weaknesses || [],
+                    recommendations: detailedAnalysis?.recommendations || [],
+                    overallFeedback: detailedAnalysis?.comprehensiveFeedback || detailedAnalysis?.overallFeedback || ''
+                  };
+                  const hasAnyData = feedbackSource.strengths?.length > 0 ||
+                    feedbackSource.weaknesses?.length > 0 ||
+                    feedbackSource.recommendations?.length > 0 ||
+                    feedbackSource.overallFeedback;
+
+                  if (!hasAnyData) {
+                    return (
+                      <p className="text-sm text-muted-foreground">
+                        {t_("Aucun commentaire IA disponible pour cette session.", "No AI feedback available for this session.")}
+                      </p>
+                    );
+                  }
+
+                  return (
+                    <div className="space-y-4">
+                      {feedbackSource.strengths && feedbackSource.strengths.length > 0 && (
+                        <div className="rounded-xl border border-emerald-200/60 bg-emerald-50/60 px-4 py-3">
+                          <p className="text-xs uppercase tracking-wide text-emerald-700">{t_("Points forts", "Strengths")}</p>
+                          <p className="text-sm text-foreground mt-1">{feedbackSource.strengths.join(' ')} </p>
+                        </div>
+                      )}
+                      {feedbackSource.weaknesses && feedbackSource.weaknesses.length > 0 && (
+                        <div className="rounded-xl border border-rose-200/60 bg-rose-50/60 px-4 py-3">
+                          <p className="text-xs uppercase tracking-wide text-rose-700">{t_("Axes sensibles", "Weak spots")}</p>
+                          <p className="text-sm text-foreground mt-1">{feedbackSource.weaknesses.join(' ')}</p>
+                        </div>
+                      )}
+                      {feedbackSource.recommendations && feedbackSource.recommendations.length > 0 && (
+                        <div className="rounded-xl border border-blue-200/60 bg-blue-50/60 px-4 py-3">
+                          <p className="text-xs uppercase tracking-wide text-blue-700">
+                            {t_("Recommandations IA", "AI recommendations")}
+                          </p>
+                          <ul className="mt-2 space-y-1 text-sm text-foreground">
+                            {feedbackSource.recommendations.slice(0, 4).map((rec: string, index: number) => (
+                              <li key={index}>{rec}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {feedbackSource.overallFeedback && (
+                        <div className="rounded-xl border border-muted/40 bg-muted/10 px-4 py-3 text-sm text-muted-foreground">
+                          {feedbackSource.overallFeedback}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </Card>
 
               <Card className="p-6">

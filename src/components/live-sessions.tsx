@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useLang } from "./language-provider"
 import { useAuth } from "@/hooks/useAuth"
 import { Button } from "@/components/ui/button"
@@ -33,33 +33,22 @@ import {
   Sparkles
 } from "lucide-react"
 import { liveSessionService, type LiveSession } from "@/lib/services/liveSessionService"
+import { usePusher } from "@/hooks/usePusher"
 
 export default function LiveSessions() {
   const { lang, t } = useLang()
   const { user } = useAuth()
+  const { pusher, isConnected } = usePusher()
   const [activeSessions, setActiveSessions] = useState<LiveSession[]>([])
   const [loading, setLoading] = useState(true)
   const [currentTime, setCurrentTime] = useState(new Date())
   const router = useRouter()
+  const liveSessionsChannelRef = useRef<any>(null)
 
-  // Load live sessions
-  useEffect(() => {
-    loadLiveSessions()
-  }, [])
-
-  // Update current time every minute
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date())
-    }, 60000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const loadLiveSessions = async () => {
+  const loadLiveSessions = async (forceRefresh = false) => {
     try {
       setLoading(true)
 
-      // Load live and upcoming sessions
       const response = await liveSessionService.getAllSessions(
         { page: 1, limit: 10, sortBy: 'date', sortOrder: 'asc' },
         { status: 'LIVE,SCHEDULED' }
@@ -75,17 +64,51 @@ export default function LiveSessions() {
     }
   }
 
+  // Load live sessions
+  useEffect(() => {
+    loadLiveSessions()
+  }, [])
+
+  // Pusher subscription for live session updates
+  useEffect(() => {
+    if (!pusher || !isConnected) return
+
+    const channelName = 'live-sessions'
+    const channel = pusher.subscribe(channelName)
+    liveSessionsChannelRef.current = channel
+
+    channel.bind('live-session-started', (data: any) => {
+      loadLiveSessions(true)
+    })
+
+    channel.bind('live-session-ended', (data: any) => {
+      loadLiveSessions(true)
+    })
+
+    channel.bind('live-session-scheduled', (data: any) => {
+      loadLiveSessions(true)
+    })
+
+    return () => {
+      channel.unbind_all()
+      pusher.unsubscribe(channelName)
+    }
+  }, [pusher, isConnected])
+
+  // Update current time every minute
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
   // Filter sessions that should be displayed (live, starting soon, or scheduled within 2 hours)
   const visibleSessions = activeSessions.filter(session => {
-    if (session.status === "live" || session.status === "starting_soon") {
+    if (session.status === "LIVE" || session.status === "SCHEDULED") {
       return true
     }
-    // Show scheduled sessions starting within 2 hours
-    const sessionStart = new Date()
-    const [hours, minutes] = session.startTime.split(':').map(Number)
-    sessionStart.setHours(hours, minutes, 0, 0)
-    const timeDiff = sessionStart.getTime() - currentTime.getTime()
-    return timeDiff <= 2 * 60 * 60 * 1000 && timeDiff > 0 // Within 2 hours
+    return false
   })
 
   // Show empty state if no active sessions
@@ -131,21 +154,14 @@ export default function LiveSessions() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case "live":
+      case "LIVE":
         return (
           <Badge className="bg-red-500 text-white animate-pulse">
             <Radio className="h-3 w-3 mr-1" />
             LIVE
           </Badge>
         )
-      case "starting_soon":
-        return (
-          <Badge className="bg-orange-500 text-white">
-            <Timer className="h-3 w-3 mr-1" />
-            {lang === "fr" ? "Bientôt" : "Starting Soon"}
-          </Badge>
-        )
-      case "scheduled":
+      case "SCHEDULED":
         return (
           <Badge variant="outline">
             <Calendar className="h-3 w-3 mr-1" />
@@ -157,21 +173,25 @@ export default function LiveSessions() {
     }
   }
 
-  const getTypeColor = (type: string) => {
-    switch (type) {
-      case "expression_orale": return "#E74C3C"
-      case "grammaire": return "#8E44AD" 
-      case "simulation": return "#2ECC71"
-      case "vocabulaire": return "#F39C12"
+  const getTypeColor = (category: string) => {
+    switch (category) {
+      case "CONVERSATION": return "#E74C3C"
+      case "GRAMMAR": return "#8E44AD" 
+      case "TCF_PREP": return "#2ECC71"
+      case "TEF_PREP": return "#F39C12"
+      case "WORKSHOP": return "#007BFF"
       default: return "#007BFF"
     }
   }
 
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case "beginner": return "#2ECC71"
-      case "intermediate": return "#F39C12"
-      case "advanced": return "#E74C3C"
+  const getDifficultyColor = (level: string) => {
+    switch (level) {
+      case "A1": return "#2ECC71"
+      case "A2": return "#2ECC71"
+      case "B1": return "#F39C12"
+      case "B2": return "#F39C12"
+      case "C1": return "#E74C3C"
+      case "C2": return "#E74C3C"
       default: return "#007BFF"
     }
   }
@@ -205,7 +225,7 @@ export default function LiveSessions() {
           <Card key={session.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group">
             <div 
               className="absolute top-0 left-0 w-full h-1"
-              style={{ backgroundColor: getTypeColor(session.type) }}
+              style={{ backgroundColor: getTypeColor(session.category) }}
             />
             
             <CardContent className="p-6">
@@ -222,8 +242,8 @@ export default function LiveSessions() {
                         <Badge 
                           variant="outline"
                           style={{ 
-                            borderColor: `${getDifficultyColor(session.difficulty)}40`,
-                            color: getDifficultyColor(session.difficulty)
+                            borderColor: `${getDifficultyColor(session.level)}40`,
+                            color: getDifficultyColor(session.level)
                           }}
                         >
                           {session.level}
@@ -246,7 +266,9 @@ export default function LiveSessions() {
                       <UserCheck className="h-5 w-5 text-primary" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-foreground">{session.instructor}</p>
+                      <p className="text-sm font-medium text-foreground">
+                        {session.createdBy?.firstName} {session.createdBy?.lastName}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {lang === "fr" ? "Instructeur certifié" : "Certified instructor"}
                       </p>
@@ -259,10 +281,10 @@ export default function LiveSessions() {
                       <Clock className="h-4 w-4 text-blue-600" />
                       <div>
                         <p className="text-xs text-muted-foreground">
-                          {lang === "fr" ? "Horaire" : "Time"}
+                          {lang === "fr" ? "Date" : "Date"}
                         </p>
                         <p className="text-sm font-medium">
-                          {session.startTime} - {session.endTime}
+                          {new Date(session.date).toLocaleDateString()}
                         </p>
                       </div>
                     </div>
@@ -274,7 +296,7 @@ export default function LiveSessions() {
                           {lang === "fr" ? "Participants" : "Participants"}
                         </p>
                         <p className="text-sm font-medium">
-                          {session.currentParticipants}/{session.maxParticipants}
+                          {session.participantCount}/{session.maxParticipants}
                         </p>
                       </div>
                     </div>
@@ -300,27 +322,11 @@ export default function LiveSessions() {
                       </Badge>
                     ))}
                   </div>
-
-                  {/* Live Stats */}
-                  <div className="flex items-center gap-6 pt-2">
-                    <div className="flex items-center gap-2">
-                      <Eye className="h-4 w-4 text-blue-500" />
-                      <span className="text-sm text-muted-foreground">{session.viewers}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Heart className="h-4 w-4 text-red-500" />
-                      <span className="text-sm text-muted-foreground">{session.likes}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <MessageCircle className="h-4 w-4 text-green-500" />
-                      <span className="text-sm text-muted-foreground">{session.comments}</span>
-                    </div>
-                  </div>
                 </div>
 
                 {/* Action Buttons */}
                 <div className="flex flex-col gap-3 lg:min-w-[200px]">
-                  {session.status === "live" && (
+                  {session.status === "LIVE" && (
                     <Link href={`/live-session/${session.id}`}>
                       <Button 
                         className="w-full bg-red-500 hover:bg-red-600 text-white gap-2 animate-pulse"
@@ -332,33 +338,7 @@ export default function LiveSessions() {
                     </Link>
                   )}
                   
-                  {session.status === "starting_soon" && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button 
-                          className="w-full gap-2"
-                          style={{ backgroundColor: getTypeColor(session.type) }}
-                          size="lg"
-                        >
-                          <Sparkles className="h-4 w-4" />
-                          {lang === "fr" ? "Se préparer" : "Get ready"}
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="backdrop-blur bg-background/80 border-gray-200 dark:border-gray-700">
-                        <DropdownMenuItem onClick={() => router.push('/tests')}>
-                          {lang === 'fr' ? "Se préparer avec des tests" : "Prepare with tests"}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.push('/cours')}>
-                          {lang === 'fr' ? "Réviser mes cours" : "Review my courses"}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => router.push('/tcf-tef-simulation')}>
-                          {lang === 'fr' ? "Se préparer avec des simulations" : "Prepare with simulations"}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                  
-                  {session.status === "scheduled" && (
+                  {session.status === "SCHEDULED" && (
                     <Link href={`/live-session/${session.id}`}>
                       <Button variant="outline" className="w-full gap-2" size="lg">
                         <Calendar className="h-4 w-4" />

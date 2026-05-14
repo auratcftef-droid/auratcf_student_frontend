@@ -124,7 +124,7 @@ export default function GlobalCallNotification() {
       const response = await apiClient.get(`/messages?limit=20`)
       
       if (response.success && response.data) {
-        const messages = Array.isArray(response.data) ? response.data : (response.data.messages || [])
+        const messages = Array.isArray(response.data) ? response.data : ((response.data as any)?.messages || [])
         const fiveMinutesAgo = Date.now() - 5 * 60 * 1000
         
         // Look for messages with session links (from last 5 minutes)

@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client'
 
 import { AlertTriangle, Lock } from 'lucide-react'

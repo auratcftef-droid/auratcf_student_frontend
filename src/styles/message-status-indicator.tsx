@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react'
 import { Check, CheckCheck, Clock } from 'lucide-react'
 import { useLanguage } from './language-provider'

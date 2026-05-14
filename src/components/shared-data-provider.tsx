@@ -89,10 +89,10 @@ export function SharedDataProvider({
       
       const response = await SharedDataService.getUserProfile()
       if (response.success) {
-        setUserProfile(response.data)
+        setUserProfile(response.data || null)
         setLastUpdated(new Date())
       } else {
-        setError(response.error || 'Failed to load user profile')
+        setError(response.error?.message || 'Failed to load user profile')
       }
     } catch (err) {
       setError('Failed to load user profile')
@@ -109,12 +109,13 @@ export function SharedDataProvider({
       
       const response = await SharedDataService.getCrossSectionData()
       if (response.success) {
-        setCrossSectionData(response.data)
-        setQuickStats(response.data.quickStats)
-        setRecommendations(response.data.recommendations)
+        const data = response.data || null
+        setCrossSectionData(data)
+        setQuickStats(data?.quickStats || [] as any)
+        setRecommendations(data?.recommendations || [] as any)
         setLastUpdated(new Date())
       } else {
-        setError(response.error || 'Failed to load cross-section data')
+        setError(response.error?.message || 'Failed to load cross-section data')
       }
     } catch (err) {
       setError('Failed to load cross-section data')
@@ -130,7 +131,7 @@ export function SharedDataProvider({
       
       const response = await SharedDataService.getNotifications(20)
       if (response.success) {
-        setNotifications(response.data)
+        setNotifications(response.data || [])
         setLastUpdated(new Date())
       } else {
         // Don't set error for network failures - just log
@@ -206,7 +207,7 @@ export function SharedDataProvider({
       // Optionally refresh recent activity
       const activityResponse = await SharedDataService.getUserActivity(10)
       if (activityResponse.success) {
-        setRecentActivity(activityResponse.data)
+        setRecentActivity(activityResponse.data || [])
       }
     } catch (err) {
       console.error('Error tracking activity:', err)
@@ -228,25 +229,26 @@ export function SharedDataProvider({
         ])
 
         // Process profile
-        if (profileResponse.status === 'fulfilled' && profileResponse.value.success) {
-          setUserProfile(profileResponse.value.data)
+        if (profileResponse.status === 'fulfilled' && (profileResponse as any).value?.success) {
+          setUserProfile((profileResponse as any).value?.data || null)
         }
 
         // Process cross-section data
-        if (crossSectionResponse.status === 'fulfilled' && crossSectionResponse.value.success) {
-          setCrossSectionData(crossSectionResponse.value.data)
-          setQuickStats(crossSectionResponse.value.data.quickStats)
-          setRecommendations(crossSectionResponse.value.data.recommendations)
+        if (crossSectionResponse.status === 'fulfilled' && (crossSectionResponse as any).value?.success) {
+          const csData = (crossSectionResponse as any).value?.data || null
+          setCrossSectionData(csData)
+          setQuickStats(csData?.quickStats || [])
+          setRecommendations(csData?.recommendations || [])
         }
 
         // Process notifications
-        if (notificationsResponse.status === 'fulfilled' && notificationsResponse.value.success) {
-          setNotifications(notificationsResponse.value.data)
+        if (notificationsResponse.status === 'fulfilled' && (notificationsResponse as any).value?.success) {
+          setNotifications((notificationsResponse as any).value?.data || [])
         }
 
         // Process activity
-        if (activityResponse.status === 'fulfilled' && activityResponse.value.success) {
-          setRecentActivity(activityResponse.value.data)
+        if (activityResponse.status === 'fulfilled' && (activityResponse as any).value?.success) {
+          setRecentActivity((activityResponse as any).value?.data || [])
         }
 
         setLastUpdated(new Date())

@@ -5,7 +5,7 @@ import { SharedDataProvider, useSharedData } from '@/components/shared-data-prov
 import { Button } from '@/components/ui/button';
 import {
   ArrowRight, AlertTriangle, Crown, Info, CheckCircle,
-  CalendarIcon, Globe, BarChart3, MapPin, FileText, Clock, TrendingUp,
+  CalendarIcon, Globe, BarChart3, MapPin, FileText, Clock, TrendingUp, Mic,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
@@ -93,6 +93,17 @@ const OFFICIAL_LINKS: Record<Destination, { label: string; href: string }[]> = {
   ],
 };
 
+const ALL_AGENTS = [
+  { id: 'france_male_1', name: 'Henri', accent: 'FRANCE', gender: 'MALE', flag: '🇫🇷', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=faces', desc: 'Examiner parisien, clair et professionnel' },
+  { id: 'france_male_2', name: 'Alain', accent: 'FRANCE', gender: 'MALE', flag: '🇫🇷', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=faces', desc: 'Agent consulaire, posé et rigoureux' },
+  { id: 'france_female_1', name: 'Denise', accent: 'FRANCE', gender: 'FEMALE', flag: '🇫🇷', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop&crop=faces', desc: 'Chargée Campus France, chaleureuse' },
+  { id: 'quebec_male_1', name: 'Antoine', accent: 'QUEBEC', gender: 'MALE', flag: '🇨🇦', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop&crop=faces', desc: 'Agent MIFI Québec, authentique' },
+  { id: 'quebec_male_2', name: 'Jean', accent: 'QUEBEC', gender: 'MALE', flag: '🇨🇦', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=faces', desc: 'Officier immigration, dynamique' },
+  { id: 'quebec_female_1', name: 'Sylvie', accent: 'QUEBEC', gender: 'FEMALE', flag: '🇨🇦', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=faces', desc: 'Conseillère MIFI, accessible' },
+  { id: 'belgium_male_1', name: 'Gerard', accent: 'BELGIUM', gender: 'MALE', flag: '🇧🇪', avatar: 'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?w=150&h=150&fit=crop&crop=faces', desc: 'Agent DOFI/IBZ, sophistiqué' },
+  { id: 'belgium_female_1', name: 'Charline', accent: 'BELGIUM', gender: 'FEMALE', flag: '🇧🇪', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=faces', desc: 'Attachée consulaire, précise' },
+];
+
 const DIFFICULTY_CONFIG: { id: Difficulty; label: string; desc: string; color: string }[] = [
   { id: 'lenient', label: 'Bienveillant', desc: 'Agent encourageant, indulgent', color: '#2ECC71' },
   { id: 'standard', label: 'Standard', desc: 'Rythme réaliste d\'entretien', color: '#F78B1D' },
@@ -177,30 +188,22 @@ function ImmigrationPageContent() {
   const t_ = (fr: string, en: string) => lang === 'fr' ? fr : en;
 
   // SWR Hooks
-  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/users/quotas' : null);
+  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/subscriptions/usage' : null);
   const { data: simsData, isLoading: simsLoading } = useApi('/immigration-simulation/history');
 
   // Logic
   const hasAccessChecked = !quotasLoading && userProfile !== undefined;
-  
-  const quota = (quotasData as any)?.IMMIGRATION_SIMULATIONS;
 
-  const accessGranted = useMemo(() => {
-    if (!hasAccessChecked || !quotasData) return false;
-    return quota?.allowed === true;
-  }, [quotasData, hasAccessChecked, quota]);
+  const usage = (quotasData as any)?.data?.usage;
+  const immigrationUsage = usage?.immigration;
+  const monthlyLimit = immigrationUsage?.limit;
+  const monthlyUsed = immigrationUsage?.used;
 
-  useEffect(() => {
-    // If not loading, and access is denied (quota exhausted or wrong tier), redirect
-    if (hasAccessChecked && !accessGranted) {
-      toast.error(t_('Les simulations d\'immigration nécessitent Pro ou vous avez atteint votre limite', 'Immigration simulations require Pro or you have reached your limit'));
-      router.push('/abonnement');
-    }
-  }, [hasAccessChecked, accessGranted, router]);
-
-  const simulations = useMemo<ImmigrationSimulation[]>(() => Array.isArray(simsData) ? simsData : [], [simsData]);
-  const monthlyCount = quota?.used || 0;
-  const monthlyLimit = quota?.limit || 2;
+  const simulations = useMemo<ImmigrationSimulation[]>(() => {
+    const list = (simsData as any)?.data;
+    return Array.isArray(list) ? list : [];
+  }, [simsData]);
+  const monthlyCount = monthlyUsed || 0;
 
   const [isStarting, setIsStarting] = useState(false);
 
@@ -208,6 +211,7 @@ function ImmigrationPageContent() {
   const [destination, setDestination] = useState<Destination>('france');
   const [dossierType, setDossierType] = useState<DossierType>('campus_france');
   const [difficulty, setDifficulty] = useState<Difficulty>('standard');
+  const [selectedAgent, setSelectedAgent] = useState<string>('');
 
   // Tip carousel
   const [tipIndex, setTipIndex] = useState(0);
@@ -218,13 +222,23 @@ function ImmigrationPageContent() {
     if (firstDossier) setDossierType(firstDossier.id);
   }, [destination]);
 
+  // Load saved voice preference on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('voicePreference');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.voiceId) setSelectedAgent(parsed.voiceId);
+      }
+    } catch { }
+  }, []);
+
   useEffect(() => {
     const id = setInterval(() => setTipIndex(p => (p + 1) % TIPS.length), 15000);
     return () => clearInterval(id);
   }, []);
 
   async function handleStart() {
-    if (!accessGranted) return;
     try {
       setIsStarting(true);
       const r = await apiClient.post('/immigration-simulation/book', {
@@ -235,6 +249,7 @@ function ImmigrationPageContent() {
         immigrationSubType: dossierType,
         agentDifficulty: difficulty,
         level: 'B1',
+        ...(selectedAgent ? { voicePreference: selectedAgent } : {}),
       });
       if (!r.success || !r.data) throw new Error((r.error as any)?.message || t_('Échec', 'Failed'));
       const id = (r.data as any)?.simulation?.id || (r.data as any)?.id;
@@ -263,7 +278,7 @@ function ImmigrationPageContent() {
   const heroImg = DESTINATIONS.find(d => d.id === destination)?.image || DESTINATIONS[0].image;
 
   // With SWR we check if we are still verifying access or strictly loading sims
-  const loading = !hasAccessChecked || (accessGranted && simsLoading);
+  const loading = !hasAccessChecked || simsLoading;
 
   if (loading && (!simsData || simsData.length === 0)) return <VoiceSimulationLoader message={t_('Chargement…', 'Loading…')} />;
 
@@ -272,7 +287,7 @@ function ImmigrationPageContent() {
       <SimulationHeader currentPage="dashboard" type="immigration" />
 
       {/* ── HERO ────────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden" style={{ minHeight: '70vh' }}>
+      <section className="relative overflow-hidden" style={{ minHeight: '52vh' }}>
         <Image src={heroImg} alt="Immigration simulation hero" fill className="object-cover transition-all duration-700" priority style={{ filter: 'brightness(0.5)' }} />
         <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#D71920]" />
 
@@ -314,7 +329,7 @@ function ImmigrationPageContent() {
             </p>
 
             <div className="flex flex-wrap gap-3">
-              <Button onClick={handleStart} disabled={isStarting || !accessGranted} size="lg"
+              <Button onClick={handleStart} disabled={isStarting} size="lg"
                 className="bg-[#D71920] text-white font-bold hover:bg-[#b91218] px-8 h-12 text-sm uppercase tracking-wider flex-shrink-0"
                 style={{ borderRadius: 0 }}>
                 {isStarting ? <div className="w-4 h-4 mr-2 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <ArrowRight className="w-4 h-4 mr-2" />}
@@ -332,27 +347,14 @@ function ImmigrationPageContent() {
 
       <main className="max-w-[1400px] mx-auto px-6 lg:px-12 py-16 space-y-20">
 
-        {/* ── Access alerts ─────────────────────────────────────────────── */}
-        {!accessGranted && hasAccessChecked && (
-          <div className="flex items-start gap-4 border-l-4 border-[#D71920] bg-red-50 dark:bg-red-900/10 p-5">
-            <Crown className="w-5 h-5 text-[#D71920] mt-0.5 flex-shrink-0" />
-            <div className="flex-1">
-              <p className="font-semibold text-sm text-[#D71920]">{t_('Abonnement Pro requis', 'Pro subscription required')}</p>
-              <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                {t_('Les simulations d\'immigration nécessitent un abonnement Pro.', 'Immigration simulations require a Pro subscription.')}
-              </p>
-              <Button size="sm" className="mt-3 bg-black text-white hover:bg-gray-900" style={{ borderRadius: 0 }} onClick={() => router.push('/abonnement')}>
-                {t_('Voir les plans', 'See plans')} <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {monthlyCount >= 2 && (
+        {typeof monthlyLimit === 'number' && monthlyLimit > 0 && monthlyCount >= monthlyLimit && (
           <div className="flex items-start gap-4 border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-900/10 p-5">
             <AlertTriangle className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
             <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-              {t_('Limite mensuelle atteinte (2/2). Revenez le mois prochain ou passez à PRO.', 'Monthly limit reached (2/2).')}
+              {t_(
+                `Limite mensuelle atteinte (${monthlyCount}/${monthlyLimit}). Revenez le mois prochain ou passez à PRO.`,
+                `Monthly limit reached (${monthlyCount}/${monthlyLimit}).`
+              )}
             </p>
           </div>
         )}
@@ -362,7 +364,11 @@ function ImmigrationPageContent() {
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#D71920] mb-2">{t_('Vos données', 'Your data')}</p>
           <h2 className="text-3xl font-black text-black dark:text-white uppercase tracking-tight mb-8">{t_('Statistiques', 'Statistics')}</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-black/10 dark:bg-white/10 border border-black/10 dark:border-white/10">
-            <ZuydStatCard value={`${monthlyCount}/2`} label={t_('Utilisation ce mois', 'Usage this month')} accent />
+            <ZuydStatCard
+              value={`${monthlyCount}/${typeof monthlyLimit === 'number' && monthlyLimit > 0 ? monthlyLimit : '—'}`}
+              label={t_('Utilisation ce mois', 'Usage this month')}
+              accent
+            />
             <ZuydStatCard value={completed.length} label={t_('Simulations terminées', 'Completed')} />
             <ZuydStatCard value={countries} label={t_('Pays explorés', 'Countries')} />
             <ZuydStatCard value={avgScore !== null ? `${avgScore}%` : '—'} label={t_('Score moyen', 'Avg. score')} />
@@ -431,6 +437,51 @@ function ImmigrationPageContent() {
                 </div>
               </div>
 
+              {/* Agent selector */}
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-gray-400">{t_('Choisissez votre agent', 'Choose your agent')}</p>
+                  <Link href="/immigration-simulations/voice" className="text-xs font-bold text-[#D71920] hover:underline uppercase tracking-wide flex items-center gap-1">
+                    <Mic className="w-3 h-3" /> {t_('Voir tous les agents', 'View all agents')}
+                  </Link>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  {ALL_AGENTS.map(agent => {
+                    const isSelected = selectedAgent === agent.id;
+                    return (
+                      <button
+                        key={agent.id}
+                        onClick={() => {
+                          setSelectedAgent(isSelected ? '' : agent.id);
+                          if (!isSelected) {
+                            try { localStorage.setItem('voicePreference', JSON.stringify({ voiceId: agent.id })); } catch { }
+                          }
+                        }}
+                        className={`relative flex flex-col items-center gap-2 p-3 border-2 transition-all ${
+                          isSelected
+                            ? 'border-[#D71920] bg-[#D71920]/5'
+                            : 'border-black/10 dark:border-white/10 hover:border-[#D71920]/50 bg-white dark:bg-gray-900'
+                        }`}
+                      >
+                        <div className="relative">
+                          <div className="w-12 h-12 rounded-full bg-cover bg-center border-2 border-white shadow"
+                            style={{ backgroundImage: `url(${agent.avatar})`, backgroundColor: '#D71920' }} />
+                          <span className="absolute -bottom-0.5 -right-0.5 text-xs">{agent.flag}</span>
+                        </div>
+                        <div className="text-center">
+                          <p className={`text-xs font-bold uppercase ${isSelected ? 'text-[#D71920]' : 'text-black dark:text-white'}`}>{agent.name}</p>
+                          <p className="text-[10px] text-gray-400">{agent.accent}</p>
+                        </div>
+                        {isSelected && <div className="absolute top-1.5 right-1.5 w-3 h-3 bg-[#D71920] rounded-full" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!selectedAgent && (
+                  <p className="text-[10px] text-gray-400 mt-2">{t_('Aucun agent sélectionné — un agent aléatoire sera assigné.', 'No agent selected — a random agent will be assigned.')}</p>
+                )}
+              </div>
+
               {/* Duration warning */}
               <div className="flex items-center gap-3 bg-amber-50 dark:bg-amber-900/10 border-l-4 border-amber-500 p-4">
                 <Clock className="w-4 h-4 text-amber-500 flex-shrink-0" />
@@ -453,7 +504,7 @@ function ImmigrationPageContent() {
                   {[
                     { label: t_('Destination', 'Destination'), value: `${DESTINATIONS.find(d => d.id === destination)?.flag} ${DESTINATIONS.find(d => d.id === destination)?.label}` },
                     { label: t_('Type de dossier', 'Dossier'), value: DOSSIERS[destination].find(d => d.id === dossierType)?.label || '' },
-                    { label: t_('Agent', 'Agent'), value: DIFFICULTY_CONFIG.find(d => d.id === difficulty)?.label || '' },
+                    { label: t_('Agent', 'Agent'), value: selectedAgent ? (ALL_AGENTS.find(a => a.id === selectedAgent)?.name || DIFFICULTY_CONFIG.find(d => d.id === difficulty)?.label || '') : t_('Aléatoire', 'Random') },
                     { label: t_('Durée', 'Duration'), value: '10 min' },
                   ].map(row => (
                     <div key={row.label} className="flex items-center justify-between border-b border-white/10 dark:border-black/10 pb-3">
@@ -465,7 +516,7 @@ function ImmigrationPageContent() {
               </div>
               <Button
                 onClick={handleStart}
-                disabled={isStarting || !accessGranted}
+                disabled={isStarting}
                 className="w-full h-14 bg-[#D71920] text-white font-black hover:bg-[#b91218] text-sm uppercase tracking-wider mt-8"
                 style={{ borderRadius: 0 }}
               >

@@ -13,6 +13,7 @@ interface ChatMessage {
   message: string
   timestamp: Date
   isSystemMessage?: boolean
+  senderProfilePicture?: string
 }
 
 interface ChatPanelProps {

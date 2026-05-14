@@ -30,6 +30,9 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0
 // Initialize Firebase Auth explicitly
 export const auth = getAuth(app)
 
+// Note: For local development, add localhost:3000 to Firebase Console authorized domains
+// Go to: https://console.firebase.google.com/project/tcftef-68b4c/authentication/providers
+
 // Analytics will be initialized only on client side when needed
 export const analytics = null
 

@@ -50,7 +50,7 @@ const EXAM_MODES = [
     subtitle: 'Campus France',
     desc: ['Entretien guidé', 'Interaction', 'Point de vue'],
     color: '#2ECC71',
-    image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1562774053-701939374585?w=800&q=80',
     durationMin: 10,
     targetLevel: 'A1 → C2',
   },
@@ -78,11 +78,14 @@ const EXAM_MODES = [
 
 /* ─── Agent Config ──────────────────────────────────────────────────── */
 const AGENTS = [
-  { id: 'fr_female_1', name: 'Sophie', region: 'France', flag: '🇫🇷', style: 'Chaleureuse' },
-  { id: 'qc_female_1', name: 'Amélie', region: 'Québec', flag: '🇨🇦', style: 'Structurée' },
-  { id: 'be_female_1', name: 'Cécile', region: 'Belgique', flag: '🇧🇪', style: 'Précise' },
-  { id: 'fr_male_1', name: 'Thomas', region: 'France', flag: '🇫🇷', style: 'Neutre' },
-  { id: 'qc_male_1', name: 'Marc', region: 'Québec', flag: '🇨🇦', style: 'Direct' },
+  { id: 'france_male_1', name: 'Henri', region: 'France', flag: '🇫🇷', style: 'Professionnel', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=faces' },
+  { id: 'france_male_2', name: 'Alain', region: 'France', flag: '🇫🇷', style: 'Posé', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=faces' },
+  { id: 'france_female_1', name: 'Denise', region: 'France', flag: '🇫🇷', style: 'Chaleureuse', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop&crop=faces' },
+  { id: 'quebec_male_1', name: 'Antoine', region: 'Québec', flag: '🇨🇦', style: 'Authentique', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&h=150&fit=crop&crop=faces' },
+  { id: 'quebec_male_2', name: 'Jean', region: 'Québec', flag: '🇨🇦', style: 'Dynamique', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=faces' },
+  { id: 'quebec_female_1', name: 'Sylvie', region: 'Québec', flag: '��', style: 'Accessible', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=faces' },
+  { id: 'belgium_male_1', name: 'Gerard', region: 'Belgique', flag: '��', style: 'Rigoureux', avatar: 'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?w=150&h=150&fit=crop&crop=faces' },
+  { id: 'belgium_female_1', name: 'Charline', region: 'Belgique', flag: '��', style: 'Précise', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=faces' },
 ];
 
 /* ─── Score helpers ─────────────────────────────────────────────────── */
@@ -146,31 +149,23 @@ function SimulationPageContent() {
   const t_ = (fr: string, en: string) => lang === 'fr' ? fr : en;
 
   // SWR Hooks
-  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/users/quotas' : null);
+  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/subscriptions/usage' : null);
   const { data: simsData, isLoading: simsLoading } = useApi('/voice-simulation/history');
   const { data: statsData } = useApi('/users/stats/count');
 
   // Logic
   const hasAccessChecked = !quotasLoading && userProfile !== undefined;
-  
-  const quota = (quotasData as any)?.VOICE_SIMULATIONS;
 
-  const accessGranted = useMemo(() => {
-    if (!hasAccessChecked || !quotasData) return false;
-    return quota?.allowed === true;
-  }, [quotasData, hasAccessChecked, quota]);
+  const usage = (quotasData as any)?.data?.usage;
+  const voiceUsage = usage?.voice;
+  const monthlyLimit = voiceUsage?.limit;
+  const monthlyUsed = voiceUsage?.used;
 
-  useEffect(() => {
-    // If not loading, and access is denied (quota exhausted or wrong tier), redirect
-    if (hasAccessChecked && !accessGranted) {
-      toast.error(t_('Les simulations vocales nécessitent Premium/Pro ou vous avez atteint votre limite', 'Voice simulations require Premium/Pro or you have reached your limit'));
-      router.push('/abonnement');
-    }
-  }, [hasAccessChecked, accessGranted, router]);
-
-  const simulations = useMemo<VoiceSimulation[]>(() => Array.isArray(simsData) ? simsData : [], [simsData]);
-  const monthlyCount = quota?.used || 0;
-  const monthlyLimit = quota?.limit || 3;
+  const simulations = useMemo<VoiceSimulation[]>(() => {
+    const list = (simsData as any)?.data;
+    return Array.isArray(list) ? list : [];
+  }, [simsData]);
+  const monthlyCount = monthlyUsed || 0;
   const studentCount = (statsData as any)?.totalUsers || 2000;
 
   const [isStarting, setIsStarting] = useState(false);
@@ -179,6 +174,18 @@ function SimulationPageContent() {
   const [selectedExam, setSelectedExam] = useState<ExamMode>('TCF');
   const [selectedDelfLevel, setSelectedDelfLevel] = useState<DELFLevel>('B2');
   const [selectedAgent, setSelectedAgent] = useState(AGENTS[0].id);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('voicePreference');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.voiceId && AGENTS.find(a => a.id === parsed.voiceId)) {
+          setSelectedAgent(parsed.voiceId);
+        }
+      }
+    } catch { }
+  }, []);
 
   // Tips carousel
   const [tipIndex, setTipIndex] = useState(0);
@@ -203,10 +210,10 @@ function SimulationPageContent() {
     },
   ];
 
-  // Hero image pool
+  // Hero image pool - students in discussion / oral prep
   const heroImages = [
-    'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=1920&q=80',
-    'https://images.unsplash.com/photo-1552664730-d307ca884978?w=1920&q=80',
+    'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=1920&q=80',
+    'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1920&q=80',
   ];
   const [heroIdx] = useState(() => Math.floor(Date.now() / 86400000) % heroImages.length);
 
@@ -216,7 +223,6 @@ function SimulationPageContent() {
   }, [tips.length]);
 
   async function handleStart() {
-    if (!accessGranted) return;
     try {
       setIsStarting(true);
       const selectedExamMode = selectedExam;
@@ -257,7 +263,7 @@ function SimulationPageContent() {
   const latestLevel = avgScore !== null ? getLevel(avgScore) : null;
 
   // With SWR we check if we are still verifying access or strictly loading sims
-  const loading = !hasAccessChecked || (accessGranted && simsLoading);
+  const loading = !hasAccessChecked || simsLoading;
 
   if (loading && (!simsData || simsData.length === 0)) return <VoiceSimulationLoader message={t_('Chargement…', 'Loading…')} />;
 
@@ -266,7 +272,7 @@ function SimulationPageContent() {
       <SimulationHeader currentPage="dashboard" type="voice" />
 
       {/* ── HERO ────────────────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden" style={{ minHeight: '72vh' }}>
+      <section className="relative overflow-hidden" style={{ minHeight: '60vh' }}>
         <Image
           key={heroImages[heroIdx]}
           src={heroImages[heroIdx]}
@@ -306,7 +312,7 @@ function SimulationPageContent() {
             <div className="flex flex-wrap gap-3 items-center">
               <Button
                 onClick={handleStart}
-                disabled={isStarting || !accessGranted}
+                disabled={isStarting}
                 size="lg"
                 className="bg-[#2ECC71] text-black font-bold hover:bg-[#27AE60] px-8 h-12 text-sm uppercase tracking-wider"
                 style={{ borderRadius: 0 }}
@@ -339,30 +345,18 @@ function SimulationPageContent() {
         </div>
       </section>
 
+      
       {/* ── BODY ─────────────────────────────────────────────────────────── */}
       <main className="max-w-[1400px] mx-auto px-6 lg:px-12 py-16 space-y-20">
 
-        {/* Access alerts ------------------------------------------- */}
-        {!accessGranted && hasAccessChecked && (
-          <div className="flex items-start gap-4 border-l-4 border-[#D71920] bg-red-50 dark:bg-red-900/10 p-5">
-            <Crown className="w-5 h-5 text-[#D71920] mt-0.5 flex-shrink-0" />
-            <div className="flex-1">
-              <p className="font-semibold text-sm text-[#D71920]">{t_('Abonnement requis', 'Subscription required')}</p>
-              <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                {t_('Les simulations vocales nécessitent un abonnement Premium.', 'Voice simulations require a Premium subscription.')}
-              </p>
-              <Button size="sm" className="mt-3 bg-black text-white hover:bg-gray-900" style={{ borderRadius: 0 }} onClick={() => router.push('/abonnement')}>
-                {t_('Voir les plans', 'See plans')} <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {monthlyCount >= 2 && (
+        {typeof monthlyLimit === 'number' && monthlyLimit > 0 && monthlyCount >= monthlyLimit && (
           <div className="flex items-start gap-4 border-l-4 border-amber-500 bg-amber-50 dark:bg-amber-900/10 p-5">
             <AlertTriangle className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
             <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-              {t_('Limite mensuelle atteinte (2/2). Revenez le mois prochain ou passez à PRO.', 'Monthly limit reached (2/2). Come back next month or upgrade to PRO.')}
+              {t_(
+                `Limite mensuelle atteinte (${monthlyCount}/${monthlyLimit}). Revenez le mois prochain ou passez à PRO.`,
+                `Monthly limit reached (${monthlyCount}/${monthlyLimit}). Come back next month or upgrade to PRO.`
+              )}
             </p>
           </div>
         )}
@@ -376,7 +370,11 @@ function SimulationPageContent() {
             </div>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-black/10 dark:bg-white/10 border border-black/10 dark:border-white/10">
-            <ZuydStatCard value={`${monthlyCount}/2`} label={t_('Utilisation ce mois', 'Usage this month')} accent />
+            <ZuydStatCard
+              value={`${monthlyCount}/${typeof monthlyLimit === 'number' && monthlyLimit > 0 ? monthlyLimit : '—'}`}
+              label={t_('Utilisation ce mois', 'Usage this month')}
+              accent
+            />
             <ZuydStatCard value={completed.length} label={t_('Simulations terminées', 'Completed')} />
             <ZuydStatCard value={scheduled.length} label={t_('Planifiées', 'Scheduled')} />
             <ZuydStatCard value={avgScore !== null ? `${avgScore}%` : '—'} label={t_('Score moyen', 'Avg. score')} />
@@ -454,30 +452,42 @@ function SimulationPageContent() {
         {/* ── SECTION 3: Agent Selection ─────────────────────────────── */}
         <section>
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#2ECC71] mb-2">{t_('Étape 2', 'Step 2')}</p>
-          <h2 className="text-3xl font-black text-black dark:text-white uppercase tracking-tight mb-8">
-            {t_('Choisissez votre agent', 'Choose your agent')}
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-3xl font-black text-black dark:text-white uppercase tracking-tight">
+              {t_('Choisissez votre agent', 'Choose your agent')}
+            </h2>
+            <Link href="/simulation-vocale/voice" className="text-xs font-bold text-[#2ECC71] hover:underline uppercase tracking-wide flex items-center gap-1 flex-shrink-0">
+              <Headphones className="w-3 h-3" /> {t_('Voir tous + aperçu', 'View all + preview')}
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {AGENTS.map(agent => {
               const isSelected = selectedAgent === agent.id;
               return (
                 <button
                   key={agent.id}
-                  onClick={() => setSelectedAgent(agent.id)}
-                  className={`p-4 border-2 text-left transition-all ${isSelected
-                    ? 'border-[#2ECC71] bg-[#2ECC71]/5'
-                    : 'border-black/10 dark:border-white/10 hover:border-black/30 dark:hover:border-white/30 bg-white dark:bg-gray-900'
-                    }`}
+                  onClick={() => {
+                    setSelectedAgent(agent.id);
+                    try { localStorage.setItem('voicePreference', JSON.stringify({ voiceId: agent.id })); } catch { }
+                  }}
+                  className={`relative flex flex-col items-center gap-3 p-4 border-2 text-center transition-all ${
+                    isSelected
+                      ? 'border-[#2ECC71] bg-[#2ECC71]/5'
+                      : 'border-black/10 dark:border-white/10 hover:border-black/30 dark:hover:border-white/30 bg-white dark:bg-gray-900'
+                  }`}
                 >
-                  <p className="text-2xl mb-2">{agent.flag}</p>
-                  <p className="font-black text-black dark:text-white text-sm">{agent.name}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{agent.region}</p>
-                  <p className="text-xs text-gray-400 mt-1 italic">{agent.style}</p>
+                  <div className="relative">
+                    <div className="w-14 h-14 rounded-full bg-cover bg-center border-2 border-white shadow-md"
+                      style={{ backgroundImage: `url(${agent.avatar})`, backgroundColor: '#2ECC71' }} />
+                    <span className="absolute -bottom-0.5 -right-0.5 text-base">{agent.flag}</span>
+                  </div>
+                  <div>
+                    <p className={`font-black text-sm uppercase ${ isSelected ? 'text-[#2ECC71]' : 'text-black dark:text-white'}`}>{agent.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{agent.region}</p>
+                    <p className="text-xs text-gray-400 italic">{agent.style}</p>
+                  </div>
                   {isSelected && (
-                    <div className="mt-2 flex items-center gap-1 text-[#2ECC71]">
-                      <Volume2 className="w-3 h-3" />
-                      <span className="text-[10px] font-bold">{t_('Sélectionné', 'Selected')}</span>
-                    </div>
+                    <div className="absolute top-2 right-2 w-3 h-3 rounded-full bg-[#2ECC71]" />
                   )}
                 </button>
               );
@@ -494,7 +504,7 @@ function SimulationPageContent() {
             </div>
             <Button
               onClick={handleStart}
-              disabled={isStarting || !accessGranted}
+              disabled={isStarting}
               size="lg"
               className="bg-[#2ECC71] text-black font-black hover:bg-[#27AE60] h-12 px-8 text-sm uppercase tracking-wider flex-shrink-0"
               style={{ borderRadius: 0 }}

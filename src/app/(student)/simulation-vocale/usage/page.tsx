@@ -51,31 +51,36 @@ function UsagePageContent() {
   
   const t_ = (fr: string, en: string) => lang === "fr" ? fr : en;
 
-  // SWR Hooks
-  const { data: quotasData, isLoading: quotasLoading } = useApi(userProfile ? '/users/quotas' : null);
-  const { data: simsData, isLoading: simsLoading } = useApi('/voice-simulation/history');
+  // SWR Hooks - use '/subscriptions/usage' unconditionally (useApi gates on isAuthenticated internally)
+  // revalidateOnMount ensures fresh data on every page visit, not stale cache
+  const { data: quotasData, isLoading: quotasLoading } = useApi('/subscriptions/usage', { revalidateOnMount: true });
+  const { data: simsData, isLoading: simsLoading } = useApi('/voice-simulation/history', { revalidateOnMount: true });
 
   const loading = quotasLoading || simsLoading;
 
   const simulations = React.useMemo<VoiceSimulation[]>(() => {
-    return Array.isArray(simsData) ? simsData : [];
+    const list = (simsData as any)?.data;
+    return Array.isArray(list) ? list : [];
   }, [simsData]);
 
   const monthlyData = React.useMemo<MonthlyCountData>(() => {
-    const quota = (quotasData as any)?.VOICE_SIMULATIONS;
+    const usage = (quotasData as any)?.data?.usage;
+    const quota = usage?.voice;
     return {
       monthlyCount: quota?.used || 0,
       limit: quota?.limit || 0,
       remaining: quota?.remaining || 0,
-      subscriptionTier: quota?.tier || 'FREE'
+      subscriptionTier: (quotasData as any)?.data?.tier || ''
     };
   }, [quotasData]);
 
   const getDaysUntilReset = () => {
     const now = new Date();
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const diffTime = nextMonth.getTime() - now.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const resetDateRaw = (quotasData as any)?.data?.resetDate;
+    const resetDate = resetDateRaw ? new Date(resetDateRaw) : null;
+    if (!resetDate || Number.isNaN(resetDate.getTime())) return null;
+    const diffTime = resetDate.getTime() - now.getTime();
+    return Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
   };
 
   // Calculate average interview score
@@ -296,14 +301,16 @@ function UsagePageContent() {
             <h1 className="text-3xl font-bold text-[#27AE60]">{t_("Aperçu de l'utilisation", "Usage Overview")}</h1>
             <p className="text-muted-foreground mt-2">{t_("Consultez vos statistiques et votre progression", "View your statistics and progress")}</p>
           </div>
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 mb-10">
-            <Card className="border border-muted/50 shadow-sm">
-              <CardContent className="pt-6">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">{t_("Utilisées", "Used")}</p>
-                <p className="text-4xl font-semibold text-foreground mt-2">{monthlyData.monthlyCount}/{monthlyData.limit || 2}</p>
-                <div className="mt-4 h-2 rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-[#2ECC71]" style={{ width: `${progressPercentage}%` }} />
-                </div>
+	          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 mb-10">
+	            <Card className="border border-muted/50 shadow-sm">
+	              <CardContent className="pt-6">
+	                <p className="text-xs uppercase tracking-wide text-muted-foreground">{t_("Utilisées", "Used")}</p>
+	                <p className="text-4xl font-semibold text-foreground mt-2">
+	                  {monthlyData.monthlyCount}/{monthlyData.limit > 0 ? monthlyData.limit : '—'}
+	                </p>
+	                <div className="mt-4 h-2 rounded-full bg-muted">
+	                  <div className="h-full rounded-full bg-[#2ECC71]" style={{ width: `${progressPercentage}%` }} />
+	                </div>
                 <p className="text-sm text-muted-foreground mt-2">{t_("Ce mois", "This month")}</p>
               </CardContent>
             </Card>
@@ -317,7 +324,7 @@ function UsagePageContent() {
             <Card className="border border-muted/50 shadow-sm">
               <CardContent className="pt-6">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{t_("Jours", "Days")}</p>
-                <p className="text-4xl font-semibold text-foreground mt-2">{daysUntilReset}</p>
+                <p className="text-4xl font-semibold text-foreground mt-2">{daysUntilReset ?? '—'}</p>
                 <p className="text-sm text-muted-foreground mt-1">{t_("Avant réinitialisation", "Until reset")}</p>
               </CardContent>
             </Card>
@@ -439,7 +446,12 @@ function UsagePageContent() {
                 <p className="text-xs text-muted-foreground mt-2">{t_("Sur le cycle en cours", "On the current cycle")}</p>
               </div>
               <div className="space-y-3 text-sm text-muted-foreground mt-4">
-                <p>{t_("Prochain renouvellement dans", "Next renewal in")} <span className="text-foreground font-medium">{daysUntilReset} {t_("jours", "days")}</span></p>
+                <p>
+                  {t_("Prochain renouvellement dans", "Next renewal in")}{' '}
+                  <span className="text-foreground font-medium">
+                    {daysUntilReset ?? '—'} {t_("jours", "days")}
+                  </span>
+                </p>
                 <p>{t_("Sessions complétées ce mois", "Sessions completed this month")}: <span className="text-foreground font-medium">{completedThisMonth}</span></p>
               </div>
             </Card>

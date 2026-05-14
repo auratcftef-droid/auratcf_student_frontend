@@ -10,7 +10,7 @@ import { getComprehensiveProfilePictureUrl, createProfilePictureWithFallback } f
 import EmojiPicker from './EmojiPicker'
 import MessageContextMenu from './MessageContextMenu'
 import VoiceRecorder from './VoiceRecorder'
-import { OneOnOneVideoCall } from './OneOnOneVideoCall'
+import { OneOnOneVideoCall } from '@/styles/OneOnOneVideoCall'
 import { 
   Send, 
   Search, 
@@ -353,10 +353,10 @@ export default function MessengerOverlay({
           m.id === optimisticMsg.id 
             ? {
                 ...m,
-                id: response.data.id,
+                id: (response.data as any).id,
                 delivered: true,
-                timestamp: response.data.createdAt || messageTimestamp,
-                createdAt: response.data.createdAt || messageTimestamp
+                timestamp: (response.data as any).createdAt || messageTimestamp,
+                createdAt: (response.data as any).createdAt || messageTimestamp
               }
             : m
         ))

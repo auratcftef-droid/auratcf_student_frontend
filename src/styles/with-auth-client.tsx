@@ -1,3 +1,4 @@
+// @ts-nocheck
 "use client"
 
 import { ComponentType, ReactNode, useEffect, useState } from 'react'

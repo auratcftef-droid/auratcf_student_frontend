@@ -143,7 +143,7 @@ export default function EnhancedFileBrowser({
 
       const pagination: FilePagination = {
         limit: 50,
-        sortBy: sortField,
+        sortBy: sortField as any,
         sortOrder
       }
 

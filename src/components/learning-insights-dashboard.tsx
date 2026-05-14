@@ -90,25 +90,25 @@ export default function LearningInsightsDashboard({
         ])
 
         // Process engagement data
-        if (engagementResponse.status === 'fulfilled' && engagementResponse.value.success) {
-          setEngagementData(engagementResponse.value.data)
+        if (engagementResponse.status === 'fulfilled' && (engagementResponse as any).value?.success) {
+          setEngagementData((engagementResponse as any).value?.data || null)
         }
 
         // Process content effectiveness data
-        if (contentResponse.status === 'fulfilled' && contentResponse.value.success) {
-          setContentData(contentResponse.value.data)
+        if (contentResponse.status === 'fulfilled' && (contentResponse as any).value?.success) {
+          setContentData((contentResponse as any).value?.data || null)
         }
 
         // Process recommendations
-        if (recommendationsResponse.status === 'fulfilled' && recommendationsResponse.value.success) {
-          setRecommendations(recommendationsResponse.value.data)
+        if (recommendationsResponse.status === 'fulfilled' && (recommendationsResponse as any).value?.success) {
+          setRecommendations((recommendationsResponse as any).value?.data || [])
         }
 
         // Generate weakness data from content effectiveness
-        if (contentResponse.status === 'fulfilled' && contentResponse.value.success) {
-          const weakContent = contentResponse.value.data
-            .filter(content => content.learningOutcome < 70)
-            .map(content => ({
+        if (contentResponse.status === 'fulfilled' && (contentResponse as any).value?.success) {
+          const weakContent = ((contentResponse as any).value?.data || [] as any[])
+            .filter((content: any) => content.learningOutcome < 70)
+            .map((content: any) => ({
               area: content.title,
               studentsAffected: Math.floor(content.views * 0.3), // Estimate
               averageScore: content.learningOutcome,
@@ -289,11 +289,11 @@ export default function LearningInsightsDashboard({
                         domain={[0, 100]}
                       />
                       <Tooltip 
-                        formatter={(value, name, props) => [
+                        formatter={((value: any, name: any) => [
                           `${value}%`,
                           name === 'engagement' ? t('Engagement', 'Engagement') : t('Résultat', 'Outcome')
-                        ]}
-                        labelFormatter={(label, payload) => payload?.[0]?.payload?.title || ''}
+                        ]) as any}
+                        labelFormatter={((label: any, payload: any) => payload?.[0]?.payload?.title || '') as any}
                       />
                       <ReferenceLine x={50} stroke="#ef4444" strokeDasharray="5 5" />
                       <ReferenceLine y={50} stroke="#ef4444" strokeDasharray="5 5" />

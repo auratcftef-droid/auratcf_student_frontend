@@ -18,6 +18,7 @@ import {
   Zap,
   ArrowRight,
   Calendar,
+  Lightbulb,
   Play,
   CheckCircle,
   AlertCircle,

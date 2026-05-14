@@ -41,7 +41,7 @@ export default function AnimatedSuccessStories({ lang }: AnimatedSuccessStoriesP
           setStories(students)
           
           // Initialize positions: [0, 1, 2, 3, 4]
-          setPositions(students.map((_, i) => i))
+          setPositions(students.map((_s: any, i: number) => i))
         } else {
           // Fallback to empty array if API fails
           setStories([])

@@ -15,7 +15,9 @@ import {
   AlertCircle,
   Wifi,
   Subtitles,
-  Download
+  Download,
+  Volume2,
+  MessageSquare
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getComprehensiveProfilePictureUrl } from '@/lib/utils/profilePicture';
@@ -84,11 +86,12 @@ function ImmigrationSimulationRoomContent() {
   const [isMuted, setIsMuted] = useState(false);
   const [isCameraOn, setIsCameraOn] = useState(true);
   const [callDuration, setCallDuration] = useState(0); // Elapsed time in seconds
-  const [timeRemaining, setTimeRemaining] = useState(300); // Remaining time in seconds
+  const [timeRemaining, setTimeRemaining] = useState(600); // Remaining time in seconds (10 min like voice)
   const [hasSeenGuide, setHasSeenGuide] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [transcripts, setTranscripts] = useState<TranscriptEntry[]>([]);
+  const [conclusionSent, setConclusionSent] = useState(false); // Track if conclusion message was sent
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'ready' | 'blocked'>('idle');
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [showTranscription, setShowTranscription] = useState(true);
@@ -102,12 +105,14 @@ function ImmigrationSimulationRoomContent() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const remainingTimeRef = useRef<number>(300); // Track remaining time in ref to avoid loops
-  const maxDurationRef = useRef<number>(300);
+  const remainingTimeRef = useRef<number>(600); // Track remaining time in ref to avoid loops (10 min like voice)
+  const maxDurationRef = useRef<number>(600);
+  const callStartTimestampRef = useRef<number | null>(null); // Drift-free timer: wall-clock timestamp when call started
   const vapiRef = useRef<any>(null);
   const callIdRef = useRef<string | null>(null);
   const endingCallRef = useRef(false);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
+  const isStartingCall = useRef(false); // Race condition protection: prevent multiple simultaneous call starts
 
   const extractCallId = (data: any): string | null => {
     if (!data) return null;
@@ -143,7 +148,7 @@ function ImmigrationSimulationRoomContent() {
 
     // Validate callId format - reject fake IDs and ensure real format
     if (callId.startsWith('web-call-')) {
-      console.warn('⚠️ Rejecting fake placeholder callId:', callId);
+      console.warn(' Rejecting fake placeholder callId:', callId);
       return; // Ignore fake placeholder IDs
     }
 
@@ -152,22 +157,22 @@ function ImmigrationSimulationRoomContent() {
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(callId);
     const isLegacyFormat = callId.startsWith('call_');
     if (!isUUID && !isLegacyFormat) {
-      console.warn('⚠️ Rejecting invalid callId format:', callId);
+      console.warn(' Rejecting invalid callId format:', callId);
       return;
     }
 
-    console.log('📤 sendCallIdToBackend called (immigration):', { callId, simulationId });
+    console.log(' sendCallIdToBackend called (immigration):', { callId, simulationId });
 
     // Store in ref immediately
     callIdRef.current = callId;
-    console.log('✅ Stored immigration callId in ref:', callIdRef.current);
+    console.log(' Stored immigration callId in ref:', callIdRef.current);
 
     // Store in localStorage as backup (survives refresh/crash)
     try {
       localStorage.setItem(`immigration-callId-${simulationId}`, callId);
-      console.log('✅ Stored immigration callId in localStorage');
+      console.log('Stored immigration callId in localStorage');
     } catch (e) {
-      console.warn('⚠️ localStorage unavailable:', e);
+      console.warn(' localStorage unavailable:', e);
       // localStorage might be disabled, continue anyway
     }
 
@@ -175,17 +180,17 @@ function ImmigrationSimulationRoomContent() {
       ? `/immigration-simulation/update-call-id/${simulationId}?token=${token}`
       : `/immigration-simulation/update-call-id/${simulationId}`;
 
-    console.log('📤 Sending immigration callId to backend:', { updateUrl, callId });
+    console.log(' Sending immigration callId to backend:', { updateUrl, callId });
 
     // Enhanced retry logic with exponential backoff (matching voice simulation)
     let lastError: any = null;
     const maxAttempts = 3;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
-        console.log(`📤 Attempt ${attempt + 1}/${maxAttempts} to sync immigration callId...`);
+        console.log(` Attempt ${attempt + 1}/${maxAttempts} to sync immigration callId...`);
         const response = await apiClient.post(updateUrl, { callId });
         if (response.success) {
-          console.log('✅ Synced immigration callId with backend successfully:', {
+          console.log(' Synced immigration callId with backend successfully:', {
             simulationId,
             callId,
             updateUrl,
@@ -194,10 +199,10 @@ function ImmigrationSimulationRoomContent() {
           return; // Success, exit
         }
         lastError = new Error(response.error?.message || response.message || 'Update failed');
-        console.warn(`⚠️ Attempt ${attempt + 1} failed:`, lastError.message);
+        console.warn(` Attempt ${attempt + 1} failed:`, lastError.message);
       } catch (err: any) {
         lastError = err;
-        console.warn(`⚠️ Attempt ${attempt + 1} threw error:`, {
+        console.warn(` Attempt ${attempt + 1} threw error:`, {
           message: err?.message,
           status: err?.response?.status,
           statusText: err?.response?.statusText,
@@ -214,7 +219,7 @@ function ImmigrationSimulationRoomContent() {
     }
 
     // If all attempts failed, log detailed error but keep callIdRef for end request
-    console.error('❌ Failed to sync immigration callId with backend after all retries:', {
+    console.error(' Failed to sync immigration callId with backend after all retries:', {
       simulationId,
       callId,
       updateUrl,
@@ -228,7 +233,7 @@ function ImmigrationSimulationRoomContent() {
     });
 
     // Even if sync failed, keep callIdRef so /end can use it
-    console.log('⚠️ Keeping callIdRef for /end request even though sync failed:', callIdRef.current);
+    console.log(' Keeping callIdRef for /end request even though sync failed:', callIdRef.current);
   }, [simulationId, token]);
 
   const recoverCallId = useCallback(async (): Promise<string | null> => {
@@ -253,7 +258,7 @@ function ImmigrationSimulationRoomContent() {
           return resolvedCallId;
         }
       } catch (storageError) {
-        console.warn('⚠️ localStorage unavailable while recovering callId:', storageError);
+        console.warn('localStorage unavailable while recovering callId:', storageError);
       }
     }
 
@@ -268,7 +273,7 @@ function ImmigrationSimulationRoomContent() {
           return resolvedCallId;
         }
       } catch (sdkError) {
-        console.warn('⚠️ Failed to recover callId from Vapi SDK:', sdkError);
+        console.warn(' Failed to recover callId from Vapi SDK:', sdkError);
       }
     }
 
@@ -283,7 +288,7 @@ function ImmigrationSimulationRoomContent() {
           return resolvedCallId;
         }
       } catch (dbError) {
-        console.warn('⚠️ Failed to recover callId from backend:', dbError);
+        console.warn(' Failed to recover callId from backend:', dbError);
       }
     }
 
@@ -292,7 +297,7 @@ function ImmigrationSimulationRoomContent() {
 
   const handleEndCall = useCallback(async (options?: { skipStop?: boolean; reason?: string }) => {
     if (endingCallRef.current) {
-      console.log('⚠️ handleEndCall already running (immigration)', { reason: options?.reason });
+      console.log(' handleEndCall already running (immigration)', { reason: options?.reason });
       return;
     }
     endingCallRef.current = true;
@@ -320,7 +325,7 @@ function ImmigrationSimulationRoomContent() {
     };
 
     try {
-      console.log('🛑 Ending immigration simulation call', { skipStop: options?.skipStop, reason: options?.reason });
+      console.log(' Ending immigration simulation call', { skipStop: options?.skipStop, reason: options?.reason });
       setIsCallActive(false);
 
       if (timerRef.current) {
@@ -334,10 +339,10 @@ function ImmigrationSimulationRoomContent() {
         try {
           await vapiRef.current.stop();
         } catch (e: any) {
-          console.warn('⚠️ Error stopping VAPI (non-critical):', e?.message || e);
+          console.warn(' Error stopping VAPI (non-critical):', e?.message || e);
         }
       } else if (options?.skipStop) {
-        console.log('⏭️ Skipping VAPI stop - already ended server-side');
+        console.log(' Skipping VAPI stop - already ended server-side');
       }
 
       if (streamRef.current) {
@@ -361,7 +366,7 @@ function ImmigrationSimulationRoomContent() {
             callIdRef.current = backupCallId;
           }
         } catch (e) {
-          console.warn('⚠️ localStorage unavailable during end call:', e);
+          console.warn(' localStorage unavailable during end call:', e);
         }
       }
 
@@ -375,7 +380,16 @@ function ImmigrationSimulationRoomContent() {
         }
       }
 
-      const payload = { callId: validatedCallId };
+      // Format transcript for backend validation (matching voice simulation)
+      const formattedTranscript = transcripts.map(entry => {
+        const speaker = entry.role === 'assistant' ? assistantDisplayName : 'Étudiant';
+        return `${speaker}: ${entry.text}`;
+      }).join('\n\n');
+
+      const payload = {
+        callId: validatedCallId,
+        transcript: formattedTranscript
+      };
       const response = await apiClient.post(endUrl, payload);
 
       if (response.success) {
@@ -405,7 +419,7 @@ function ImmigrationSimulationRoomContent() {
   useEffect(() => {
     const loadSimulation = async () => {
       try {
-        console.log('🔄 Loading immigration simulation:', simulationId);
+        console.log(' Loading immigration simulation:', simulationId);
 
         // Restore callId from localStorage if simulation is active (survives refresh)
         if (simulationId) {
@@ -476,11 +490,23 @@ function ImmigrationSimulationRoomContent() {
 
   // REMOVED: Media access request - not needed, VAPI handles audio internally
 
-  // Timer for call duration - FIXED: Prevent loop by using ref and proper cleanup
-  // Update maxDuration ref when simulation changes (without triggering effect)
+  // Timer for call duration - DRIFT-FREE: Uses wall-clock timestamp, immune to React re-renders and tab throttling
+  // Drift-free timer: stores the wall-clock timestamp when the call started.
+  // Elapsed time is computed via Date.now() - startTimestamp on each tick,
+  // immune to React re-renders, setInterval drift, and tab throttling.
+
+  // Update maxDuration ref STRICTLY from loaded simulation data.
+  // Do NOT use a fallback: if simulation isn't loaded yet, leave previous value untouched.
   useEffect(() => {
-    maxDurationRef.current = simulation?.duration || 300;
-  }, [simulation?.duration]);
+    if (typeof simulation?.duration === 'number' && simulation.duration > 0) {
+      maxDurationRef.current = simulation.duration;
+      // If timer hasn't started, also keep the displayed remaining time in sync
+      if (!isCallActive) {
+        remainingTimeRef.current = simulation.duration;
+        setTimeRemaining(simulation.duration);
+      }
+    }
+  }, [simulation?.duration, isCallActive]);
 
   useEffect(() => {
     // Clear any existing interval first to prevent duplicates
@@ -492,27 +518,24 @@ function ImmigrationSimulationRoomContent() {
     if (isCallActive) {
       const maxDuration = maxDurationRef.current;
 
-      // Initialize remaining time ONCE when call becomes active
-      if (remainingTimeRef.current === 300 || remainingTimeRef.current === 0 || remainingTimeRef.current > maxDuration) {
-        remainingTimeRef.current = maxDuration;
-        setTimeRemaining(maxDuration);
-        setCallDuration(0);
-      }
+      // DRIFT-FREE TIMER: Record start timestamp, then compute elapsed via Date.now() delta.
+      // This is immune to React re-renders, interval drift, and tab throttling.
+      callStartTimestampRef.current = Date.now();
+      remainingTimeRef.current = maxDuration;
+      setTimeRemaining(maxDuration);
+      setCallDuration(0);
+      setConclusionSent(false); // Reset conclusion message flag for new call
 
-      // Use setInterval for smooth, consistent 1-second updates
       timerRef.current = setInterval(() => {
-        // Decrement remaining time
-        remainingTimeRef.current = Math.max(0, remainingTimeRef.current - 1);
-        const newRemaining = remainingTimeRef.current;
-        const newElapsed = maxDuration - newRemaining;
+        const startedAt = callStartTimestampRef.current;
+        if (!startedAt) return;
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+        const remaining = Math.max(0, maxDuration - elapsed);
+        remainingTimeRef.current = remaining;
+        setTimeRemaining(remaining);
+        setCallDuration(elapsed);
 
-        // Update states
-        setTimeRemaining(newRemaining);
-        setCallDuration(newElapsed);
-
-        // Check if time is up
-        if (newRemaining <= 0) {
-          // Clear interval FIRST to prevent further updates
+        if (remaining <= 0) {
           if (timerRef.current) {
             clearInterval(timerRef.current);
             timerRef.current = null;
@@ -522,10 +545,11 @@ function ImmigrationSimulationRoomContent() {
           // Then end call (async, but timer is already stopped)
           handleEndCall().catch(err => console.error('Error ending call:', err));
         }
-      }, 1000); // Update every second for smooth countdown
+      }, 1000);
     } else {
-      // Reset both when call is not active
-      const resetDuration = simulation?.duration || maxDurationRef.current || 300;
+      // Reset when call is not active
+      callStartTimestampRef.current = null;
+      const resetDuration = maxDurationRef.current;
       remainingTimeRef.current = resetDuration;
       setCallDuration(0);
       setTimeRemaining(resetDuration);
@@ -538,7 +562,70 @@ function ImmigrationSimulationRoomContent() {
         timerRef.current = null;
       }
     };
-  }, [isCallActive, handleEndCall, simulation?.duration]);
+    // CRITICAL: only depend on isCallActive. handleEndCall is accessed via ref to avoid
+    // re-running this effect every render (which would reset the timer to 0 indefinitely).
+    // simulation?.duration is read via maxDurationRef and only resets the timer at start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCallActive]);
+
+  // ANTI-CHEAT: Tab switch / window blur detection during active call.
+  // Counts visibility changes; warns once, then ends the call on the second offense.
+  const tabSwitchCountRef = useRef<number>(0);
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden || document.visibilityState === 'hidden') {
+        // Tab became hidden: mark when it happened
+        (window as any).__immigrationTabHiddenAt = Date.now();
+      } else {
+        // Tab became visible: check if we missed significant time
+        const hiddenAt = (window as any).__immigrationTabHiddenAt;
+        if (hiddenAt && isCallActive && callStartTimestampRef.current) {
+          const awayMs = Date.now() - hiddenAt;
+          const awaySeconds = Math.floor(awayMs / 1000);
+          // If we were away for more than 3 seconds, force a timer sync
+          if (awaySeconds > 3) {
+            const maxDuration = maxDurationRef.current;
+            const startedAt = callStartTimestampRef.current;
+            const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+            const remaining = Math.max(0, maxDuration - elapsed);
+            remainingTimeRef.current = remaining;
+            setTimeRemaining(remaining);
+            setCallDuration(elapsed);
+          }
+        }
+        (window as any).__immigrationTabHiddenAt = null;
+
+        // ANTI-CHEAT: detect tab switch during active call
+        if (isCallActive) {
+          tabSwitchCountRef.current += 1;
+          const count = tabSwitchCountRef.current;
+          // Report to backend for audit trail (best-effort, never blocks)
+          try {
+            apiClient.post(`/immigration-simulation/cheat-event/${simulationId}`, {
+              type: 'tab_switch',
+              count,
+              timestamp: new Date().toISOString()
+            }).catch(() => {}); // Silently ignore network errors
+          } catch {}
+
+          if (count === 1) {
+            toast.warning(
+              "Avertissement : changement d'onglet détecté. Un second changement terminera la simulation.",
+              { duration: 5000 }
+            );
+          } else if (count >= 2) {
+            toast.error(
+              "Simulation terminée : changements d'onglet répétés détectés.",
+              { duration: 5000 }
+            );
+            handleEndCall({ reason: 'tab-switch-cheat' }).catch(() => {});
+          }
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [isCallActive, simulationId, handleEndCall]);
 
   // Detect available cameras and microphones
   useEffect(() => {
@@ -699,14 +786,13 @@ function ImmigrationSimulationRoomContent() {
               }
             }
           } else {
-            // No video track available
-            setStreamStability('unstable');
-            setConnectionQuality('poor');
+            // No video track available - this is normal for voice-only calls
+            // Don't degrade quality, keep stable
+            setStreamStability('stable');
           }
         } else {
-          // No stream available
-          setStreamStability('unstable');
-          setConnectionQuality('poor');
+          // No local video stream - this is normal for voice-only calls
+          // Don't degrade quality, just keep previous state
         }
       } catch (error) {
         console.warn('Error monitoring connection quality:', error);
@@ -740,10 +826,17 @@ function ImmigrationSimulationRoomContent() {
 
   const handleStartCall = async () => {
     try {
+      // Prevent duplicate calls if already starting
+      if (isStartingCall.current) {
+        console.warn(' Immigration call already starting, ignoring duplicate request');
+        return;
+      }
+
       if (isConnecting || isCallActive) {
         return;
       }
 
+      isStartingCall.current = true;
       setConnectionError(null);
       setIsConnecting(true);
 
@@ -759,7 +852,7 @@ function ImmigrationSimulationRoomContent() {
         return;
       }
 
-      const targetDuration = simulation?.duration || 300;
+      const targetDuration = simulation?.duration || 600; // 10 minutes default
       remainingTimeRef.current = targetDuration;
       setTimeRemaining(targetDuration);
       setCallDuration(0);
@@ -809,12 +902,13 @@ function ImmigrationSimulationRoomContent() {
 
       // Set up event listeners
       vapiRef.current.on('call-start', (data: any) => {
-        console.log('✅ Immigration VAPI call started', data);
+        console.log(' Immigration VAPI call started', data);
+        isStartingCall.current = false; // Reset race protection
         setIsCallActive(true);
         setIsConnecting(false);
         setConnectionQuality('excellent'); // Reset on call start
         setStreamStability('stable');
-        const duration = simulation?.duration || 300;
+        const duration = simulation?.duration || 600;
         remainingTimeRef.current = duration;
         maxDurationRef.current = duration;
         setCallDuration(0);
@@ -824,6 +918,15 @@ function ImmigrationSimulationRoomContent() {
           callIdRef.current = realCallId;
           sendCallIdToBackend(realCallId);
         }
+      });
+
+      // Additional fallback: speech-start also indicates an active call
+      vapiRef.current.on('speech-start', () => {
+        // Guard: don't reactivate if call is ending or already ended
+        if (endingCallRef.current || !vapiRef.current) return;
+        setIsCallActive(prev => prev || true);
+        setIsConnecting(false);
+        isStartingCall.current = false;
       });
 
       vapiRef.current.on('call-end', (event: any) => {
@@ -836,6 +939,13 @@ function ImmigrationSimulationRoomContent() {
       });
 
       vapiRef.current.on('message', (message: any) => {
+        // FALLBACK: if call-start event was missed, first message proves call is alive
+        // Guard: don't reactivate if call is ending or already ended
+        if (endingCallRef.current || !vapiRef.current) return;
+        setIsCallActive(prev => prev || true);
+        setIsConnecting(false);
+        isStartingCall.current = false;
+
         if (message.type === 'transcript' && message.transcript) {
           pushTranscript(message.role === 'user' ? 'student' : 'assistant', message.transcript);
         }
@@ -846,21 +956,29 @@ function ImmigrationSimulationRoomContent() {
       });
 
       vapiRef.current.on('error', (error: any) => {
-        console.error('❌ VAPI error (immigration):', error);
+        // Ignore empty error objects (VAPI sometimes emits these during initialization)
+        const errorMessage = error?.message || error?.error?.message || error?.errorMsg;
+        const hasRealError = errorMessage && typeof errorMessage === 'string' && errorMessage.trim().length > 0;
+
+        if (!hasRealError) {
+          console.warn('VAPI emitted empty error event, ignoring', error);
+          return;
+        }
+
+        console.error('VAPI error (immigration):', errorMessage, error);
+        isStartingCall.current = false;
         setIsConnecting(false);
-        setConnectionError(error?.message || t_('Erreur de connexion vocale', 'Voice connection error'));
-        toast.error(error?.message || t_('Erreur de connexion vocale', 'Voice connection error'));
+        setConnectionError(errorMessage);
+        toast.error(errorMessage);
         setIsCallActive(false);
       });
 
       // Start the call immediately with assistantOverrides for fast start
-      console.log('🎤 Starting Vapi call with assistantId:', assistantId, 'assistantOverrides:', !!assistantOverrides);
-      await vapiRef.current.start(assistantId, {
-        assistantOverrides: assistantOverrides || undefined
-      });
-      toast.success(t_('Simulation démarrée!', 'Simulation started!'));
+      console.log(' Starting Vapi call with assistantId:', assistantId, 'assistantOverrides:', !!assistantOverrides);
+      await vapiRef.current.start(assistantId, assistantOverrides || undefined);
     } catch (error) {
       console.error('Error starting call:', error);
+      isStartingCall.current = false; // Reset race protection
       setIsConnecting(false);
       const message = error instanceof Error ? error.message : t_('Erreur de connexion', 'Connection error');
       setConnectionError(message);
@@ -1068,6 +1186,27 @@ function ImmigrationSimulationRoomContent() {
 
   const assistantDisplayName = getAIDisplayName();
 
+  // Phase + progress are only meaningful after simulation data is fully loaded.
+  // When simulation is null/loading, hide cards entirely to avoid showing stale fallbacks.
+  const isSimulationReady = !!simulation && typeof simulation.duration === 'number' && simulation.duration > 0;
+  const effectiveMaxDuration = isSimulationReady ? simulation!.duration : 0;
+  const getCurrentPhase = () => {
+    if (!isSimulationReady || effectiveMaxDuration === 0) {
+      return { phase: 'A', label: 'Phase 1/3', description: 'Échauffement', color: 'bg-blue-500' };
+    }
+    const progress = callDuration / effectiveMaxDuration;
+    if (progress < 0.3) return { phase: 'A', label: 'Phase 1/3', description: 'Échauffement', color: 'bg-blue-500' };
+    if (progress < 0.7) return { phase: 'B', label: 'Phase 2/3', description: 'Principal', color: 'bg-purple-500' };
+    return { phase: 'C', label: 'Phase 3/3', description: 'Avancé', color: 'bg-orange-500' };
+  };
+
+  const currentPhase = getCurrentPhase();
+  const progressPercentage = isSimulationReady && effectiveMaxDuration > 0
+    ? (callDuration / effectiveMaxDuration) * 100
+    : 0;
+  // Only show timer/phase/progress cards when simulation data is fully loaded and call is starting/active
+  const showLiveCards = isSimulationReady && (isCallActive || isConnecting);
+
   // Get AI avatar - prioritize from questionsData, fallback to voice ID mapping
   const getAIAvatar = () => {
     if (simulation?.questionsData && typeof simulation.questionsData === 'object') {
@@ -1161,7 +1300,7 @@ function ImmigrationSimulationRoomContent() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col overflow-hidden">
+    <div className="h-screen bg-white flex flex-col overflow-hidden">
       {/* Top Navigation Bar */}
       <header className="flex items-center justify-between px-8 py-4 border-b border-gray-200 bg-white z-10">
         <div className="flex items-center gap-4">
@@ -1228,182 +1367,217 @@ function ImmigrationSimulationRoomContent() {
                 </div>
               </div>
 
-              {/* Live Badge */}
-              <span className="bg-[#2ECC71]/20 text-[#27AE60] text-xs font-bold px-3 py-1.5 rounded-full border border-[#2ECC71]/20 shadow-sm">
-                EN DIRECT
-              </span>
-            </>
-          )}
-        </div>
-      </header>
+              {/* Phase Indicator - Matching Voice Simulation */}
+              {showLiveCards && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white shadow-sm">
+                  <div className={`w-2 h-2 rounded-full ${currentPhase.color}`}></div>
+                  <div className="flex flex-col">
+                    <span className="text-[10px] uppercase tracking-wider text-gray-500 font-medium">
+                      {currentPhase.label}
+                    </span>
+                    <span className="text-sm font-semibold text-black">
+                      {currentPhase.description}
+                    </span>
+                  </div>
+                </div>
+              )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col gap-6 p-6 overflow-y-auto w-full max-w-7xl mx-auto">
-        {/* Video Feeds Section */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
-          {/* Student View (Self) */}
-          <div className="relative w-full aspect-video bg-gray-100 rounded-2xl overflow-hidden shadow-sm group">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted={isMuted}
-              className="w-full h-full object-cover"
-              style={{ opacity: isCameraOn ? 1 : 0, transition: 'opacity 0.3s ease' }}
-            />
-            {!isCameraOn && (
-              <div className="absolute inset-0 bg-gray-900 flex items-center justify-center">
-                <VideoOff className="h-24 w-24 text-gray-600" />
+              {/* Progress Bar - Matching Voice Simulation */}
+              {showLiveCards && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white shadow-sm min-w-[120px]">
+                  <div className="flex-1 bg-gray-200 rounded-full h-2 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-blue-500 via-purple-500 to-orange-500 transition-all duration-1000 ease-linear"
+                      style={{ width: `${Math.min(progressPercentage, 100)}%` }}
+                    ></div>
+                  </div>
+                  <span className="text-xs font-medium text-gray-600 min-w-[35px] text-right">
+                    {Math.round(progressPercentage)}%
+                  </span>
+                </div>
+              )}
+
+              {/* Live Badge */}
+            <span className="bg-[#2ECC71]/20 text-[#27AE60] text-xs font-bold px-3 py-1.5 rounded-full border border-[#2ECC71]/20 shadow-sm">
+              EN DIRECT
+            </span>
+          </>
+        )}
+      </div>
+    </header>
+
+    {/* Main Content - Scrollable only for transcription */}
+      <main className="flex-1 bg-gradient-to-br from-blue-50 via-white to-indigo-50 overflow-y-auto">
+        <div className="max-w-7xl mx-auto px-8 py-8">
+          {/* Video Section */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            {/* User Video */}
+            <div className="relative aspect-video bg-gray-900 rounded-2xl overflow-hidden shadow-xl">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted={isMuted}
+                className="w-full h-full object-cover"
+                style={{ opacity: isCameraOn ? 1 : 0, transition: 'opacity 0.3s ease' }}
+              />
+              {!isCameraOn && (
+                <div className="absolute inset-0 bg-gray-900 flex items-center justify-center">
+                  <VideoOff className="h-24 w-24 text-gray-600" />
+                </div>
+              )}
+              {/* Overlay Elements */}
+              <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-2">
+                <span className="text-sm font-medium text-black">Vous (Étudiant)</span>
+                {!isMuted && <Mic className="h-4 w-4 text-[#2ECC71]" />}
+                {isMuted && <MicOff className="h-4 w-4 text-gray-400" />}
               </div>
-            )}
-            {/* Overlay Elements */}
-            <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-2">
-              <span className="text-sm font-medium text-black">Vous (Étudiant)</span>
-              {!isMuted && <Mic className="h-4 w-4 text-[#2ECC71]" />}
-              {isMuted && <MicOff className="h-4 w-4 text-gray-400" />}
-            </div>
-            {isCameraOn && (
-              <div className="absolute top-4 right-4 flex items-center gap-2">
-                <div className="bg-black/40 text-white px-2 py-1 rounded text-xs backdrop-blur-md">HD</div>
-                {isCallActive && (
-                  <div className={`px-2 py-1 rounded text-xs backdrop-blur-md font-medium ${streamStability === 'stable' ? 'bg-green-500/80 text-white' :
-                    streamStability === 'degraded' ? 'bg-yellow-500/80 text-white' :
-                      'bg-red-500/80 text-white'
-                    }`}>
-                    {streamStability === 'stable' ? '✓ Stable' :
+              {isCameraOn && (
+                <div className="absolute top-4 right-4 flex items-center gap-2">
+                  <div className="bg-black/40 text-white px-2 py-1 rounded text-xs backdrop-blur-md">HD</div>
+                  {isCallActive && (
+                    <div className={`px-2 py-1 rounded text-xs backdrop-blur-md font-medium ${streamStability === 'stable' ? 'bg-green-500/80 text-white' :
+                      streamStability === 'degraded' ? 'bg-yellow-500/80 text-white' :
+                        'bg-red-500/80 text-white'
+                      }`}>
+                      {streamStability === 'stable' ? '✓ Stable' :
                       streamStability === 'degraded' ? '⚠ Dégradé' :
                         '✗ Instable'}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* AI Evaluator View */}
+            <div className="relative aspect-video bg-gray-50 rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex flex-col items-center justify-center gap-4">
+              <div className="relative">
+                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-lg">
+                  <Image
+                    src={aiAvatar}
+                    alt={assistantDisplayName}
+                    width={128}
+                    height={128}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                {/* Audio Wave Animation */}
+                {isCallActive && (
+                  <div className="absolute -bottom-2 right-0 bg-[#2ECC71] rounded-full p-1.5 border-2 border-white shadow-sm flex items-center justify-center">
+                    <Volume2 className="h-4 w-4 text-white animate-pulse" />
                   </div>
                 )}
               </div>
-            )}
-          </div>
-
-          {/* AI Evaluator View */}
-          <div className="relative w-full aspect-video bg-gray-50 rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex flex-col items-center justify-center gap-4">
-            <div className="relative">
-              <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-white shadow-lg">
-                <Image
-                  src={aiAvatar}
-                  alt={assistantDisplayName}
-                  width={128}
-                  height={128}
-                  className="w-full h-full object-cover"
-                />
+              <div className="text-center">
+                <h3 className="text-lg font-semibold text-gray-900 mb-1">
+                  {assistantDisplayName}
+                </h3>
+                <p className="text-sm text-gray-500">
+                  {simulation?.immigrationType === 'CAMPUS_FRANCE' ? 'Agent Campus France' :
+                    simulation?.immigrationType === 'BELGIQUE_VLS' ? 'Consulaire Belgique VLS-TS' :
+                      'Agent MIFI Québec'}
+                </p>
+                {isCallActive && (
+                  <div className="mt-3 flex items-center justify-center gap-1">
+                    <div className="w-2 h-2 bg-[#2ECC71] rounded-full animate-pulse"></div>
+                    <span className="text-xs text-gray-500">En ligne</span>
+                  </div>
+                )}
               </div>
-              {/* Audio Wave Animation */}
-              {isCallActive && (
-                <div className="absolute -bottom-2 right-0 bg-[#2ECC71] rounded-full p-1.5 border-2 border-white shadow-sm flex items-center justify-center">
-                  <div className="flex items-end gap-0.5 h-4">
-                    <div className="w-0.5 bg-white rounded-full" style={{ height: '8px', animation: 'pulse 1s ease-in-out infinite' }} />
-                    <div className="w-0.5 bg-white rounded-full" style={{ height: '12px', animation: 'pulse 1s ease-in-out infinite 0.2s' }} />
-                    <div className="w-0.5 bg-white rounded-full" style={{ height: '16px', animation: 'pulse 1s ease-in-out infinite 0.4s' }} />
-                    <div className="w-0.5 bg-white rounded-full" style={{ height: '12px', animation: 'pulse 1s ease-in-out infinite 0.6s' }} />
-                    <div className="w-0.5 bg-white rounded-full" style={{ height: '8px', animation: 'pulse 1s ease-in-out infinite 0.8s' }} />
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col items-center">
-              <h3 className="text-lg font-bold text-black">{assistantDisplayName} (Agente)</h3>
-              {isCallActive ? (
-                <p className="text-sm text-[#2ECC71] font-medium">Écoute...</p>
-              ) : (
-                <p className="text-sm text-gray-500 font-medium">Prêt</p>
-              )}
             </div>
           </div>
-        </section>
 
-        {/* Live Transcription Area */}
-        {showTranscription && (
-          <section className="flex-1 min-h-[400px] max-h-[600px] bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 flex-shrink-0">
-              <h3 className="text-base font-semibold text-black flex items-center gap-2">
-                <Subtitles className="h-5 w-5 text-gray-500" />
-                Transcription en direct
-              </h3>
-              {transcripts.length > 0 && (
-                <button
-                  onClick={handleDownloadTranscript}
-                  className="text-xs text-[#2ECC71] font-bold hover:underline flex items-center gap-1"
-                >
-                  <Download className="h-3 w-3" />
-                  Télécharger la transcription
-                </button>
-              )}
-            </div>
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 min-h-0" style={{ maxHeight: 'calc(600px - 73px)' }}>
-              {transcripts.length === 0 && (
-                <div className="text-sm text-gray-500 text-center py-12">
-                  La transcription apparaîtra ici dès que la conversation commencera.
+          {/* Transcription Section - Scrollable */}
+          {showTranscription && (
+            <section className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-gray-50 to-white">
+                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5 text-[#2ECC71]" />
+                  Transcription
+                </h2>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleDownloadTranscript}
+                    className="text-gray-500 hover:text-gray-700 p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                    title="Télécharger la transcription"
+                  >
+                    <Download className="h-4 w-4" />
+                  </button>
                 </div>
-              )}
-              {transcripts.map(entry => (
-                <div key={entry.id} className="flex gap-4">
-                  <div className="flex-shrink-0 mt-1">
-                    {entry.role === 'assistant' ? (
-                      <div className="w-8 h-8 rounded-full bg-gray-200 overflow-hidden">
-                        <Image
-                          src={aiAvatar}
-                          alt={assistantDisplayName}
-                          width={32}
-                          height={32}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    ) : (
-                      <Avatar className="w-8 h-8 border border-gray-200">
-                        <AvatarImage src={userProfileImageUrl} alt={userName || userEmail} />
-                        <AvatarFallback className="bg-[#2ECC71] text-black font-semibold text-xs">
-                          {userInitials}
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
+              </div>
+              <div className="h-96 overflow-y-auto p-6 space-y-4">
+                {transcripts.length === 0 ? (
+                  <div className="text-center text-gray-500 py-8">
+                    <MessageSquare className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                    <p className="text-sm">Aucune transcription pour le moment</p>
+                    <p className="text-xs text-gray-400 mt-1">La transcription apparaîtra ici dès que l'appel commencera</p>
                   </div>
-                  <div className={`flex-1 ${entry.role === 'student' ? 'relative' : ''}`}>
-                    {entry.role === 'student' && (
-                      <div className="absolute -left-[52px] top-0 bottom-0 w-1 bg-[#2ECC71] rounded-r-full"></div>
-                    )}
-                    <div className="flex items-baseline gap-2 mb-1">
-                      <span className="font-semibold text-sm text-black">
-                        {entry.role === 'assistant' ? assistantDisplayName : 'Vous'}
-                      </span>
-                      <span className="text-xs text-gray-400">
-                        {new Date(entry.timestamp).toLocaleTimeString('fr-FR', {
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
-                      </span>
-                    </div>
-                    <p className="text-gray-700 leading-relaxed text-[15px]">
-                      {entry.text}
-                      {entry.role === 'student' && entry === transcripts[transcripts.length - 1] && (
-                        <span className="text-gray-400 animate-pulse ml-1">|</span>
+                ) : (
+                  transcripts.map((entry, index) => (
+                    <div key={index} className={`flex gap-4 ${entry.role === 'student' ? 'flex-row-reverse' : ''}`}>
+                      {entry.role === 'assistant' ? (
+                        <div className="w-8 h-8 rounded-full overflow-hidden border border-gray-200 flex-shrink-0">
+                          <Image
+                            src={aiAvatar}
+                            alt={assistantDisplayName}
+                            width={32}
+                            height={32}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      ) : (
+                        <Avatar className="w-8 h-8 border border-gray-200">
+                          <AvatarImage src={userProfileImageUrl} alt={userName || userEmail} />
+                          <AvatarFallback className="bg-[#2ECC71] text-black font-semibold text-xs">
+                            {userInitials}
+                          </AvatarFallback>
+                        </Avatar>
                       )}
-                    </p>
-                  </div>
-                </div>
-              ))}
-              <div ref={transcriptEndRef} />
-            </div>
-          </section>
-        )}
+                      <div className={`flex-1 ${entry.role === 'student' ? 'relative' : ''}`}>
+                        {entry.role === 'student' && (
+                          <div className="absolute -left-[52px] top-0 bottom-0 w-1 bg-[#2ECC71] rounded-r-full"></div>
+                        )}
+                        <div className="flex items-baseline gap-2 mb-1">
+                          <span className="font-semibold text-sm text-black">
+                            {entry.role === 'assistant' ? assistantDisplayName : 'Vous'}
+                          </span>
+                          <span className="text-xs text-gray-400">
+                            {new Date(entry.timestamp).toLocaleTimeString('fr-FR', {
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-gray-700 leading-relaxed text-[15px]">
+                          {entry.text}
+                          {entry.role === 'student' && entry === transcripts[transcripts.length - 1] && (
+                            <span className="text-gray-400 animate-pulse ml-1">|</span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  ))
+                )}
+                <div ref={transcriptEndRef} />
+              </div>
+            </section>
+          )}
+        </div>
       </main>
 
-      {/* Bottom Control Bar */}
-      <footer className="bg-white border-t border-gray-100 py-4 px-6 flex justify-center items-center shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)] z-20">
-        <div className="flex items-center gap-3">
-          {/* Mic Toggle */}
-          <button
-            onClick={toggleMute}
-            className="w-12 h-12 rounded-full bg-gray-100 hover:bg-gray-200 text-black flex items-center justify-center transition-colors duration-200 border border-gray-200"
-            disabled={!isCallActive && !canStart}
-          >
-            {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
-          </button>
+    {/* Bottom Control Bar */}
+    <footer className="bg-white border-t border-gray-100 py-4 px-6 flex justify-center items-center shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)] z-20">
+      <div className="flex items-center gap-3">
+        {/* Mic Toggle */}
+        <button
+          onClick={toggleMute}
+          className="w-12 h-12 rounded-full bg-gray-100 hover:bg-gray-200 text-black flex items-center justify-center transition-colors duration-200 border border-gray-200"
+          disabled={!isCallActive && !canStart}
+        >
+          {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+        </button>
 
-          {/* Camera Toggle */}
+        {/* Camera Toggle */}
           <button
             onClick={toggleCamera}
             className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors duration-200 ${isCameraOn

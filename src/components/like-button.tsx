@@ -45,11 +45,12 @@ export default function LikeButton({
         contentType
       })
 
-      if (response.data.success) {
-        setLiked(response.data.liked)
-        setLikeCount(response.data.likeCount)
+      const data = response.data as any
+      if (data.success) {
+        setLiked(data.liked)
+        setLikeCount(data.likeCount)
         
-        if (response.data.liked) {
+        if (data.liked) {
           toast.success("Contenu ajouté aux favoris!")
         } else {
           toast.success("Contenu retiré des favoris")

@@ -195,7 +195,7 @@ export class RoleAccessService {
       })
 
       if (response.success) {
-        return response.data
+        return response.data as AccessCheckResult
       }
 
       return {
@@ -261,7 +261,7 @@ export class RoleAccessService {
       })
 
       if (response.success) {
-        return response.data
+        return response.data as AccessCheckResult
       }
 
       return {
@@ -498,7 +498,7 @@ export class RoleAccessService {
             userContext,
             condition
           })
-          return response.success && response.data.allowed
+          return response.success && (response.data as any)?.allowed
         
         default:
           return true

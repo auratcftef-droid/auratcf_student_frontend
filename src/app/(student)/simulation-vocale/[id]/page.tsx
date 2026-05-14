@@ -658,12 +658,66 @@ function SimulationRoomContent() {
   }, [isCameraOn, selectedCameraId]);
 
   // Timer for call duration - FIXED: Prevent loop by using ref and proper cleanup
-  const maxDurationRef = useRef<number>(300);
+  const maxDurationRef = useRef<number>(600);
+  // Drift-free timer: stores the wall-clock timestamp when the call started.
+  // Elapsed time is computed via Date.now() - startTimestamp on each tick,
+  // immune to React re-renders, setInterval drift, and tab throttling.
+  const callStartTimestampRef = useRef<number | null>(null);
+  // Hold a stable reference to handleEndCall so the timer effect does NOT re-run
+  // every render (t_ recreates handleEndCall identity, which would otherwise reset the timer)
+  const handleEndCallRef = useRef(handleEndCall);
+  useEffect(() => { handleEndCallRef.current = handleEndCall; }, [handleEndCall]);
 
-  // Update maxDuration ref when simulation changes (without triggering effect)
+  // ANTI-CHEAT: Tab switch / window blur detection during active call.
+  // Counts visibility changes; warns once, then ends the call on the second offense.
+  const tabSwitchCountRef = useRef<number>(0);
   useEffect(() => {
-    maxDurationRef.current = simulation?.duration || 300;
-  }, [simulation?.duration]);
+    if (!isCallActive) {
+      tabSwitchCountRef.current = 0;
+      return;
+    }
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        tabSwitchCountRef.current += 1;
+        const count = tabSwitchCountRef.current;
+        // Report to backend for audit trail (best-effort, never blocks)
+        try {
+          apiClient.post(`/voice-simulation/cheat-event/${simulationId}`, {
+            type: 'tab_switch',
+            count,
+            timestamp: new Date().toISOString()
+          }).catch(() => {});
+        } catch {}
+        if (count === 1) {
+          toast.warning(t_(
+            "Attention : ne quittez pas la page pendant la simulation. Un autre changement terminera l'appel.",
+            'Warning: do not leave the page during the simulation. Another switch will end the call.'
+          ));
+        } else if (count >= 2) {
+          toast.error(t_(
+            "Simulation terminée : changements d'onglet répétés détectés.",
+            'Simulation terminated: repeated tab switches detected.'
+          ));
+          handleEndCallRef.current?.({ reason: 'tab-switch-cheat' }).catch(() => {});
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [isCallActive, simulationId, t_]);
+
+  // Update maxDuration ref STRICTLY from loaded simulation data.
+  // Do NOT use a fallback: if simulation isn't loaded yet, leave previous value untouched.
+  useEffect(() => {
+    if (typeof simulation?.duration === 'number' && simulation.duration > 0) {
+      maxDurationRef.current = simulation.duration;
+      // If timer hasn't started, also keep the displayed remaining time in sync
+      if (!isCallActive) {
+        remainingTimeRef.current = simulation.duration;
+        setTimeRemaining(simulation.duration);
+      }
+    }
+  }, [simulation?.duration, isCallActive]);
 
   useEffect(() => {
     // Clear any existing interval first to prevent duplicates
@@ -675,49 +729,35 @@ function SimulationRoomContent() {
     if (isCallActive) {
       const maxDuration = maxDurationRef.current;
 
-      // CRITICAL FIX: Always initialize timer when call becomes active
-      // Previous conditional logic failed for durations != 300 seconds
-      // Now unconditionally set to maxDuration for correct countdown
+      // DRIFT-FREE TIMER: Record start timestamp, then compute elapsed via Date.now() delta.
+      // This is immune to React re-renders, interval drift, and tab throttling.
+      callStartTimestampRef.current = Date.now();
       remainingTimeRef.current = maxDuration;
       setTimeRemaining(maxDuration);
       setCallDuration(0);
 
-      // Use setInterval for smooth, consistent 1-second updates
-      // This ensures fluid transitions between minutes (5:00 → 4:59 → 4:58...)
       timerRef.current = setInterval(() => {
-        // Decrement remaining time
-        remainingTimeRef.current = Math.max(0, remainingTimeRef.current - 1);
-        const newRemaining = remainingTimeRef.current;
-        const newElapsed = maxDuration - newRemaining;
+        const startedAt = callStartTimestampRef.current;
+        if (!startedAt) return;
+        const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+        const remaining = Math.max(0, maxDuration - elapsed);
+        remainingTimeRef.current = remaining;
+        setTimeRemaining(remaining);
+        setCallDuration(elapsed);
 
-        // DEBUG: Log timer updates to verify it's running
-        console.log('⏱️ Timer tick:', {
-          remaining: newRemaining,
-          elapsed: newElapsed,
-          maxDuration,
-          formatted: `${Math.floor(newRemaining / 60)}:${String(newRemaining % 60).padStart(2, '0')}`
-        });
-
-        // Update states - these updates are batched by React for smooth rendering
-        setTimeRemaining(newRemaining);
-        setCallDuration(newElapsed);
-
-        // Check if time is up
-        if (newRemaining <= 0) {
-          // Clear interval FIRST to prevent further updates
+        if (remaining <= 0) {
           if (timerRef.current) {
             clearInterval(timerRef.current);
             timerRef.current = null;
           }
-          // Set isCallActive to false FIRST to prevent timer restart
           setIsCallActive(false);
-          // Then end call (async, but timer is already stopped)
-          handleEndCall().catch(err => console.error('Error ending call:', err));
+          handleEndCallRef.current?.().catch((err: any) => console.error('Error ending call:', err));
         }
-      }, 1000); // Update every second for smooth, fluid countdown
+      }, 500); // Tick twice per second so display feels smooth even on slow hosts
     } else {
-      // Reset both when call is not active
-      const resetDuration = simulation?.duration || 300;
+      // Reset when call is not active
+      callStartTimestampRef.current = null;
+      const resetDuration = maxDurationRef.current;
       remainingTimeRef.current = resetDuration;
       setCallDuration(0);
       setTimeRemaining(resetDuration);
@@ -730,7 +770,11 @@ function SimulationRoomContent() {
         timerRef.current = null;
       }
     };
-  }, [isCallActive, handleEndCall, simulation?.duration]); // Include simulation?.duration to reset when it changes
+    // CRITICAL: only depend on isCallActive. handleEndCall is accessed via ref to avoid
+    // re-running this effect every render (which would reset the timer to 0 indefinitely).
+    // simulation?.duration is read via maxDurationRef and only resets the timer at start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCallActive]);
 
   useEffect(() => {
     if (transcriptEndRef.current) {
@@ -741,6 +785,24 @@ function SimulationRoomContent() {
 
   const pushTranscript = useCallback((role: 'student' | 'assistant', text: string) => {
     setTranscripts(prev => {
+      // Dedupe streaming partial transcripts: when the same speaker emits
+      // progressively longer text in <1.5s, replace the previous entry instead of appending
+      const last = prev[prev.length - 1];
+      const now = Date.now();
+      if (
+        last &&
+        last.role === role &&
+        now - new Date(last.timestamp).getTime() < 1500 &&
+        (text.startsWith(last.text) || last.text.startsWith(text))
+      ) {
+        const merged: TranscriptEntry = {
+          ...last,
+          text: text.length >= last.text.length ? text : last.text,
+          timestamp: now
+        };
+        const next = [...prev.slice(0, -1), merged];
+        return next.slice(-80);
+      }
       const entry: TranscriptEntry = {
         id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
         role,
@@ -845,6 +907,13 @@ function SimulationRoomContent() {
       });
 
       vapiRef.current.on('message', (message: any) => {
+        // FALLBACK: if call-start event was missed (some VAPI SDK builds skip it),
+        // the first message proves the call is alive - force-promote UI state.
+        // Guard: don't reactivate if call is ending or already ended
+        if (endingCallRef.current || !vapiRef.current) return;
+        setIsCallActive(prev => prev || true);
+        setIsConnecting(false);
+
         if (message.type === 'transcript' && message.transcript) {
           pushTranscript(message.role === 'user' ? 'student' : 'assistant', message.transcript);
         }
@@ -854,31 +923,61 @@ function SimulationRoomContent() {
         }
       });
 
-      vapiRef.current.on('error', (error: any) => {
-        // Enhanced error logging for better debugging
-        console.error('❌ VAPI error (full object):', JSON.stringify(error, null, 2));
-        console.error('❌ VAPI error.error:', error?.error);
-        console.error('❌ VAPI error.data:', error?.data);
-        console.error('❌ VAPI error.details:', error?.details);
-        console.error('❌ VAPI error.message:', error?.message);
-        console.error('❌ VAPI error.code:', error?.code);
-
-        // Extract error message from various possible locations
-        const errorMessage = error?.error?.message ||
-          error?.data?.message ||
-          error?.details?.message ||
-          error?.message ||
-          t_('Erreur de connexion vocale inconnue', 'Unknown voice connection error');
-
+      // Additional fallback: speech-start also indicates an active call
+      vapiRef.current.on('speech-start', () => {
+        // Guard: don't reactivate if call is ending or already ended
+        if (endingCallRef.current || !vapiRef.current) return;
+        setIsCallActive(prev => prev || true);
         setIsConnecting(false);
-        setConnectionError(errorMessage);
-        toast.error(errorMessage);
-        setIsCallActive(false);
       });
 
-      console.log('🎤 Starting VAPI call with assistant:', assistantId);
+      vapiRef.current.on('error', (error: any) => {
+        try {
+          console.error('VAPI error:', JSON.stringify(error, null, 2));
+        } catch {
+          console.error('VAPI error (non-serializable):', error);
+        }
+
+        // Robust string extraction: VAPI/Daily errors may be nested objects, never assume strings
+        const toStringSafe = (v: any): string | null => {
+          if (v == null) return null;
+          if (typeof v === 'string') return v;
+          if (typeof v === 'object') {
+            if (typeof v.msg === 'string') return v.msg;
+            if (typeof v.message === 'string') return v.message;
+            if (typeof v.errorMsg === 'string') return v.errorMsg;
+            try { return JSON.stringify(v); } catch { return null; }
+          }
+          return String(v);
+        };
+
+        const errorMessage =
+          toStringSafe(error?.errorMsg) ||
+          toStringSafe(error?.error?.errorMsg) ||
+          toStringSafe(error?.error?.message) ||
+          toStringSafe(error?.error?.msg) ||
+          toStringSafe(error?.data?.message) ||
+          toStringSafe(error?.details?.message) ||
+          toStringSafe(error?.message) ||
+          toStringSafe(error) ||
+          t_('Erreur de connexion vocale inconnue', 'Unknown voice connection error');
+
+        // Always reset connection flags so UI never gets stuck on Connexion...
+        isStartingCall.current = false;
+        setIsConnecting(false);
+        setIsCallActive(false);
+        setConnectionError(errorMessage);
+
+        // Daily ejected/Meeting has ended is a normal end-of-call signal, not a hard error
+        const isMeetingEnded = /meeting has ended|ejected/i.test(errorMessage);
+        if (!isMeetingEnded) {
+          toast.error(errorMessage);
+        }
+      });
+
+      console.log('Starting VAPI call with assistant:', assistantId);
       if (assistantOverrides) {
-        console.log('⚡ Using assistant overrides for instant startup');
+        console.log('Using assistant overrides for instant startup');
       }
 
       // Retry logic with exponential backoff for network resilience
@@ -888,27 +987,29 @@ function SimulationRoomContent() {
       for (let attempt = 0; attempt < maxRetries; attempt++) {
         try {
           await vapiRef.current.start(assistantId, assistantOverrides);
-          console.log('✅ VAPI call started successfully');
+          console.log('VAPI call started successfully');
           return; // Success - exit function
         } catch (error) {
           lastError = error;
-          console.warn(`⚠️ VAPI start attempt ${attempt + 1}/${maxRetries} failed:`, error);
+          console.warn(`VAPI start attempt ${attempt + 1}/${maxRetries} failed:`, error);
 
           if (attempt < maxRetries - 1) {
-            // Wait before retry with exponential backoff: 1s, 2s, 4s
             const delay = 1000 * Math.pow(2, attempt);
-            console.log(`⏳ Retrying in ${delay}ms...`);
+            console.log(`Retrying in ${delay}ms...`);
             await new Promise(resolve => setTimeout(resolve, delay));
           }
         }
       }
 
-      // All retries failed
       throw lastError;
     } catch (error) {
-      console.error('❌ Error starting call after all retries:', error);
+      console.error('Error starting call after all retries:', error);
       setIsConnecting(false);
-      const message = error instanceof Error ? error.message : t_('Erreur de connexion', 'Connection error');
+      setIsCallActive(false);
+      const rawMessage = error instanceof Error ? error.message : null;
+      const message = (typeof rawMessage === 'string' && rawMessage.trim().length > 0)
+        ? rawMessage
+        : t_('Erreur de connexion', 'Connection error');
       setConnectionError(message);
       toast.error(message);
     } finally {
@@ -1232,16 +1333,63 @@ function SimulationRoomContent() {
     }
   };
 
+  // Phase + progress are only meaningful after simulation data is fully loaded.
+  // When simulation is null/loading, hide cards entirely to avoid showing stale fallbacks.
+  const isSimulationReady = !!simulation && typeof simulation.duration === 'number' && simulation.duration > 0;
+  const effectiveMaxDuration = isSimulationReady ? simulation!.duration : 0;
+  const getCurrentPhase = () => {
+    if (!isSimulationReady || effectiveMaxDuration === 0) {
+      return { phase: 'A', label: 'Phase 1/3', description: 'Échauffement', color: 'bg-blue-500' };
+    }
+    const progress = callDuration / effectiveMaxDuration;
+    if (progress < 0.3) return { phase: 'A', label: 'Phase 1/3', description: 'Échauffement', color: 'bg-blue-500' };
+    if (progress < 0.7) return { phase: 'B', label: 'Phase 2/3', description: 'Principal', color: 'bg-purple-500' };
+    return { phase: 'C', label: 'Phase 3/3', description: 'Avancé', color: 'bg-orange-500' };
+  };
+
+  const currentPhase = getCurrentPhase();
+  const progressPercentage = isSimulationReady && effectiveMaxDuration > 0
+    ? (callDuration / effectiveMaxDuration) * 100
+    : 0;
+  // Only show timer/phase/progress cards when simulation data is fully loaded and call is starting/active
+  const showLiveCards = isSimulationReady && (isCallActive || isConnecting);
+
   return (
-    <div className="min-h-screen bg-white flex flex-col overflow-hidden">
+    <div className="h-screen w-screen bg-white flex flex-col overflow-hidden">
       {/* Top Navigation Bar */}
-      <header className="flex items-center justify-between px-8 py-4 border-b border-gray-200 bg-white z-10">
+      <header className="flex items-center justify-between px-3 md:px-8 py-3 md:py-4 border-b border-gray-200 bg-white z-10 gap-2 flex-shrink-0">
         <div className="flex items-center gap-4">
           {/* Removed Aura logo and Professional Simulation text */}
         </div>
-        <div className="flex items-center gap-4">
-          {isCallActive && (
+        <div className="flex items-center gap-2 md:gap-4 flex-wrap justify-end">
+          {showLiveCards && (
             <>
+              {/* Phase Indicator */}
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white shadow-sm">
+                <div className={`w-2 h-2 rounded-full ${currentPhase.color}`}></div>
+                <div className="flex flex-col">
+                  <span className="text-[10px] uppercase tracking-wider text-gray-500 font-medium">
+                    {currentPhase.label}
+                  </span>
+                  <span className="text-sm font-semibold text-black">
+                    {currentPhase.description}
+                  </span>
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white shadow-sm min-w-[120px]">
+                <div className="flex-1 bg-gray-200 rounded-full h-2 overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-blue-500 via-purple-500 to-orange-500 transition-all duration-1000 ease-linear"
+                    style={{ width: `${Math.min(progressPercentage, 100)}%` }}
+                  ></div>
+                </div>
+                <span className="text-xs font-medium text-gray-600 min-w-[35px] text-right">
+                  {Math.round(progressPercentage)}%
+                </span>
+              </div>
+
               {/* Time Elapsed - Enhanced Design */}
               <div className="flex items-center gap-3 bg-gradient-to-r from-gray-50 to-gray-100 px-4 py-2.5 rounded-xl border border-gray-200 shadow-sm">
                 <div className="flex items-center gap-2">
@@ -1309,10 +1457,10 @@ function SimulationRoomContent() {
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col gap-6 p-6 overflow-y-auto w-full max-w-7xl mx-auto">
+      {/* Main Content Area - locked to viewport, only transcript scrolls */}
+      <main className="flex-1 min-h-0 flex flex-col gap-4 md:gap-6 p-3 md:p-6 overflow-hidden w-full max-w-7xl mx-auto">
         {/* Video Feeds Section */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6 w-full flex-shrink-0">
           {/* Student View (Self) */}
           <div className="relative w-full aspect-video bg-gray-100 rounded-2xl overflow-hidden shadow-sm group">
             <video
@@ -1387,9 +1535,9 @@ function SimulationRoomContent() {
           </div>
         </section>
 
-        {/* Live Transcription Area */}
+        {/* Live Transcription Area - the ONLY scrollable section */}
         {showTranscription && (
-          <section className="flex-1 min-h-[400px] max-h-[600px] bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col overflow-hidden">
+          <section className="flex-1 min-h-0 bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 flex-shrink-0">
               <h3 className="text-base font-semibold text-black flex items-center gap-2">
                 <Subtitles className="h-5 w-5 text-gray-500" />
@@ -1464,8 +1612,8 @@ function SimulationRoomContent() {
       </main>
 
       {/* Bottom Control Bar */}
-      <footer className="bg-white border-t border-gray-100 py-4 px-6 flex justify-center items-center shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)] z-20">
-        <div className="flex items-center gap-3">
+      <footer className="bg-white border-t border-gray-100 py-3 md:py-4 px-3 md:px-6 flex justify-center items-center shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.05)] z-20 flex-shrink-0">
+        <div className="flex items-center gap-2 md:gap-3 flex-wrap justify-center">
           {/* Mic Toggle */}
           <button
             onClick={toggleMute}
@@ -1505,27 +1653,30 @@ function SimulationRoomContent() {
             <Button
               onClick={handleStartCall}
               disabled={!canStart || isConnecting}
-              className="h-12 px-8 rounded-full bg-[#2ECC71] hover:bg-[#27AE60] text-black font-semibold flex items-center gap-2 transition-colors duration-200 shadow-sm disabled:opacity-50"
+              className="h-11 md:h-12 px-5 md:px-8 rounded-full bg-[#2ECC71] hover:bg-[#27AE60] text-black font-semibold flex items-center gap-2 transition-colors duration-200 shadow-sm disabled:opacity-50 text-sm md:text-base"
             >
               {isConnecting ? (
                 <>
-                  <div className="w-5 h-5 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
-                  Connexion...
+                  <div className="w-4 h-4 md:w-5 md:h-5 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
+                  <span className="hidden xs:inline sm:inline">Connexion...</span>
+                  <span className="inline xs:hidden sm:hidden">...</span>
                 </>
               ) : (
                 <>
-                  <PhoneOff className="h-5 w-5 rotate-135" />
-                  Démarrer la simulation
+                  <PhoneOff className="h-4 w-4 md:h-5 md:w-5 rotate-135" />
+                  <span className="hidden sm:inline">Démarrer la simulation</span>
+                  <span className="inline sm:hidden">Démarrer</span>
                 </>
               )}
             </Button>
           ) : (
             <Button
               onClick={() => handleEndCall()}
-              className="h-12 px-8 rounded-full bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center gap-2 transition-colors duration-200 shadow-sm"
+              className="h-11 md:h-12 px-5 md:px-8 rounded-full bg-red-600 hover:bg-red-700 text-white font-semibold flex items-center gap-2 transition-colors duration-200 shadow-sm text-sm md:text-base"
             >
-              <PhoneOff className="h-5 w-5" />
-              <span>Terminer la simulation</span>
+              <PhoneOff className="h-4 w-4 md:h-5 md:w-5" />
+              <span className="hidden sm:inline">Terminer la simulation</span>
+              <span className="inline sm:hidden">Terminer</span>
             </Button>
           )}
         </div>

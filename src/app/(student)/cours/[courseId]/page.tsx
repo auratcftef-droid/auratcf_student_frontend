@@ -192,6 +192,8 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['main']))
   const [showNotes, setShowNotes] = useState(false)
   const transcriptionRef = useRef<HTMLDivElement>(null)
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
+  const pusherTimeoutRef = useRef<NodeJS.Timeout | null>(null)
 
   // Removed early returns - they violate React rules of hooks
   // Loading/error checks are now at the end of the component
@@ -204,6 +206,78 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
   const currentVideoUrlRef = useRef<string>('')
 
   const t = (fr: string, en: string) => (lang === "fr" ? fr : en)
+
+  // Video progress tracking
+  const lessonStartTimeRef = useRef<number>(Date.now())
+  const lastSavedProgressRef = useRef<number>(0)
+
+  const saveLessonProgress = useCallback(async (progress: number, timeSpent: number) => {
+    if (!currentLesson?.id || !user?.id) return
+
+    try {
+      console.log('[VIDEO] Saving lesson progress:', {
+        lessonId: currentLesson.id,
+        progress: Math.round(progress),
+        timeSpent: Math.round(timeSpent),
+        status: progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'
+      })
+      await apiClient.put(`/course-content/lessons/${currentLesson.id}/progress`, {
+        progress: Math.round(progress),
+        timeSpent: Math.round(timeSpent),
+        status: progress >= 100 ? 'COMPLETED' : 'IN_PROGRESS'
+      })
+      console.log('[VIDEO] Lesson progress saved successfully')
+    } catch (error) {
+      console.error('Failed to save lesson progress:', error)
+    }
+  }, [currentLesson?.id, user?.id])
+
+  // Periodically save video progress (every 10 seconds)
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || !currentLesson?.id) return
+
+    const interval = setInterval(() => {
+      if (video.paused || video.ended) return
+
+      const progress = (video.currentTime / video.duration) * 100
+      const timeSpent = (Date.now() - lessonStartTimeRef.current) / 1000
+
+      // Only save if progress changed significantly (more than 5%)
+      if (Math.abs(progress - lastSavedProgressRef.current) > 5) {
+        saveLessonProgress(progress, timeSpent)
+        lastSavedProgressRef.current = progress
+      }
+    }, 10000)
+
+    return () => clearInterval(interval)
+  }, [currentLesson?.id, saveLessonProgress])
+
+  // Save progress when video is paused or ends
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || !currentLesson?.id) return
+
+    const handlePause = () => {
+      const progress = (video.currentTime / video.duration) * 100
+      const timeSpent = (Date.now() - lessonStartTimeRef.current) / 1000
+      saveLessonProgress(progress, timeSpent)
+    }
+
+    const handleEnded = () => {
+      const progress = 100
+      const timeSpent = (Date.now() - lessonStartTimeRef.current) / 1000
+      saveLessonProgress(progress, timeSpent)
+    }
+
+    video.addEventListener('pause', handlePause)
+    video.addEventListener('ended', handleEnded)
+
+    return () => {
+      video.removeEventListener('pause', handlePause)
+      video.removeEventListener('ended', handleEnded)
+    }
+  }, [currentLesson?.id, saveLessonProgress])
 
   // Parse transcription with timestamps (format: [MM:SS] text)
   const parseTranscriptionWithTimestamps = (text: string): Array<{ timestamp: string, text: string, timeInSeconds: number }> => {
@@ -292,6 +366,16 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
     setTranscriptionError(null)
     setIsTranscriptionLoading(true)
 
+    // Clear any existing polling/timeout
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current)
+      pollingIntervalRef.current = null
+    }
+    if (pusherTimeoutRef.current) {
+      clearTimeout(pusherTimeoutRef.current)
+      pusherTimeoutRef.current = null
+    }
+
     // Unsubscribe from previous channel if any
     if (currentTranscriptionChannel.current) {
       currentTranscriptionChannel.current.unbind_all();
@@ -316,12 +400,70 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
           console.log('⏳ Transcription is being generated. Waiting for Pusher event...');
           setIsTranscriptionLoading(true);
 
-          // Listen for Pusher update
+          // Start polling as fallback (check every 10 seconds)
+          let pollCount = 0;
+          const maxPolls = 30; // 30 polls * 10s = 5 minutes max
+
+          pollingIntervalRef.current = setInterval(async () => {
+            if (currentVideoUrlRef.current !== videoUrl) {
+              clearInterval(pollingIntervalRef.current!)
+              return;
+            }
+
+            pollCount++;
+            console.log(`🔄 Polling for transcription (${pollCount}/${maxPolls})...`);
+
+            try {
+              const pollResponse = await apiClient.generateTranscription(
+                videoUrl,
+                currentLesson?.title || '',
+                course?.title || '',
+                lessonId
+              );
+
+              if (pollResponse?.success) {
+                const pollData = pollResponse.data?.transcription || pollResponse.data;
+                if (pollData && pollData !== 'PROCESSING' && pollData.length > 0) {
+                  console.log('✅ Transcription received via polling!');
+                  clearInterval(pollingIntervalRef.current!);
+                  setTranscription(pollData);
+                  setTranscriptionSegments(parseTranscriptionWithTimestamps(pollData));
+                  setIsTranscriptionLoading(false);
+                  if (currentTranscriptionChannel.current) {
+                    currentTranscriptionChannel.current.unbind_all();
+                    currentTranscriptionChannel.current = null;
+                  }
+                }
+              }
+
+              if (pollCount >= maxPolls) {
+                console.warn('⚠️ Polling timeout reached');
+                clearInterval(pollingIntervalRef.current!);
+                setTranscriptionError(t('Délai dépassé', 'Timeout exceeded'));
+                setIsTranscriptionLoading(false);
+              }
+            } catch (error) {
+              console.error('Polling error:', error);
+            }
+          }, 10000); // Poll every 10 seconds
+
+          // Listen for Pusher update with 30s timeout
+          let pusherReceived = false;
+
           currentTranscriptionChannel.current = subscribeToTranscription(videoUrl, (completedTranscription) => {
             // CRITICAL: Ignore if we have switched to another video in the meantime
             if (currentVideoUrlRef.current !== videoUrl) {
-              console.log('🚫 Ignoring stale transcription update for old video:', videoUrl);
+              console.log(' Ignoring stale transcription update for old video:', videoUrl);
               return;
+            }
+
+            pusherReceived = true;
+            console.log('Transcription text received via Pusher!');
+            
+            // Clear polling since Pusher succeeded
+            if (pollingIntervalRef.current) {
+              clearInterval(pollingIntervalRef.current);
+              pollingIntervalRef.current = null;
             }
 
             if (completedTranscription === 'READY_TO_FETCH') {
@@ -334,12 +476,18 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
               // Fetch the actual text
               fetchTranscription(videoUrl, lessonId);
             } else {
-              console.log('✅ Transcription text received directly via Pusher!');
               setTranscription(completedTranscription);
               setTranscriptionSegments(parseTranscriptionWithTimestamps(completedTranscription));
               setIsTranscriptionLoading(false);
             }
           }, lessonId);
+
+          // If Pusher doesn't respond in 30s, rely on polling
+          pusherTimeoutRef.current = setTimeout(() => {
+            if (!pusherReceived && currentVideoUrlRef.current === videoUrl) {
+              console.log('⏰ Pusher timeout (30s), relying on polling fallback');
+            }
+          }, 30000);
 
           return;
         }
@@ -367,8 +515,8 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
       console.error('❌ Transcription error:', error)
       setTranscriptionError(t('Erreur de service', 'Service error'))
     } finally {
-      // Only stop loading if we're not waiting for Pusher
-      if (transcription !== 'PROCESSING' && !currentTranscriptionChannel.current) {
+      // Only stop loading if we're not waiting for Pusher/polling
+      if (transcription !== 'PROCESSING' && !currentTranscriptionChannel.current && !pollingIntervalRef.current) {
         setIsTranscriptionLoading(false)
       }
     }
@@ -428,6 +576,16 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
           }
 
           setCourse(transformedCourse)
+
+          // Auto-enroll: if the user is authenticated but not yet enrolled, enroll them now.
+          // This ensures that navigating directly to a course URL creates the enrollment record
+          // so it appears in the "Continuer les parcours" section on the home page.
+          if (isAuthenticated && courseData.isEnrolled === false) {
+            apiClient.post(`/courses/${courseId}/enroll`).catch(() => {
+              // Enrollment may fail if already enrolled (409) or subscription required.
+              // Both cases are acceptable — we just don't want to block the page load.
+            })
+          }
 
           // Set current lesson (find first with video or content)
           const lessons = courseData.lessons_data || []
@@ -497,19 +655,14 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
 
   // YouTube-like progressive streaming (NOT full download)
   useEffect(() => {
-    const enablePrefetch = false // disable aggressive prefetch to speed initial load
+    // Prefetching videos can easily saturate bandwidth (especially on slower connections)
+    // and make the *current* lesson look like it is "not streaming".
+    // Keep this OFF by default to avoid regressing playback.
+    const enablePrefetch = false
     if (!enablePrefetch || !currentLesson?.videoUrl) return
 
     // 1. Prefetch ONLY metadata (not full video) for fast initial load
     const prefetchVideoMetadata = () => {
-      // Prefetch link for browser optimization - only hints to browser, doesn't download full video
-      const link = document.createElement('link')
-      link.rel = 'prefetch'
-      link.as = 'video'
-      link.href = currentLesson.videoUrl
-      link.crossOrigin = 'anonymous'
-      document.head.appendChild(link)
-
       // Create a hidden video element to prefetch ONLY metadata and first few seconds
       // This enables progressive streaming, not full download
       const hiddenVideo = document.createElement('video')
@@ -537,9 +690,6 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
       document.body.appendChild(hiddenVideo)
 
       return () => {
-        if (link.parentNode) {
-          link.parentNode.removeChild(link)
-        }
         if (hiddenVideo.parentNode) {
           hiddenVideo.parentNode.removeChild(hiddenVideo)
         }
@@ -552,6 +702,7 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
 
   // Prefetch next lesson video for instant transition
   useEffect(() => {
+    // Same reasoning as above: prefetching next videos can stall the current stream.
     const enablePrefetch = false
     if (!enablePrefetch || !course?.lessonsData || !currentLesson) return
 
@@ -559,19 +710,7 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
     const nextLesson = course.lessonsData[currentIndex + 1]
 
     if (nextLesson?.videoUrl) {
-      // Prefetch next video in background
-      const link = document.createElement('link')
-      link.rel = 'prefetch'
-      link.as = 'video'
-      link.href = nextLesson.videoUrl
-      link.crossOrigin = 'anonymous'
-      document.head.appendChild(link)
-
-      return () => {
-        if (link.parentNode) {
-          link.parentNode.removeChild(link)
-        }
-      }
+      // Intentionally disabled by default (see note above).
     }
   }, [course?.lessonsData, currentLesson])
 
@@ -821,59 +960,75 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
       return
     }
 
+    const stripCloudinaryTransformations = (url: string): string => {
+      try {
+        const match = url.match(/^(https?:\/\/res\.cloudinary\.com\/[^\/]+\/video\/upload\/)(.+)$/)
+        if (!match) return url
+
+        const basePath = match[1]
+        const tail = match[2]
+        const parts = tail.split('/').filter(Boolean)
+        if (parts.length === 0) return url
+
+        // Cloudinary format is typically:
+        //   /upload/<transformations>/<optional version>/<public_id...>
+        // We only want to remove the *transformations* segment if present,
+        // while keeping version + full public_id path.
+        const first = parts[0]
+        const looksLikeTransformations =
+          first.includes(',') ||
+          first.includes('_') ||
+          first.includes(':') ||
+          first.startsWith('sp_')
+
+        const remaining = looksLikeTransformations ? parts.slice(1) : parts
+        return `${basePath}${remaining.join('/')}`
+      } catch {
+        return url
+      }
+    }
+
     // For Cloudinary videos, use optimized streaming URLs with adaptive bitrate
     if (currentLesson.videoUrl.includes('cloudinary.com')) {
       const baseUrl = currentLesson.videoUrl
 
       // Remove existing transformations to start fresh
       // Extract clean base URL from Cloudinary URL
-      let cleanUrl = baseUrl
-      if (baseUrl.includes('cloudinary.com') && baseUrl.includes('/upload/')) {
-        // Match pattern: https://res.cloudinary.com/cloud_name/video/upload/[transformations]/path/to/video.mp4
-        const uploadMatch = baseUrl.match(/^(https?:\/\/res\.cloudinary\.com\/[^\/]+\/video\/upload\/)(.+)$/)
-        if (uploadMatch) {
-          const basePath = uploadMatch[1] // https://res.cloudinary.com/cloud_name/video/upload/
-          const afterUpload = uploadMatch[2] // Everything after /upload/
-
-          // Extract just the video path (last part after last /)
-          const pathParts = afterUpload.split('/')
-          const videoFileName = pathParts[pathParts.length - 1]
-
-          // Reconstruct clean URL without transformations
-          cleanUrl = `${basePath}${videoFileName}`
-        }
-      }
+      const cleanUrl = stripCloudinaryTransformations(baseUrl)
 
       // YouTube-like Cloudinary optimized streaming URLs
-      // Use simpler transformations that are less likely to cause 404 errors
+      // Use streaming transformations for faster initial load and adaptive bitrate
       // If transformation fails, fallback to original URL (handled in onError)
       const resolutions = [
         {
           label: 'Auto',
           value: 'auto',
-          // Use original URL for auto (most reliable)
-          url: baseUrl
+          // Use streaming transformation for auto - adaptive bitrate for faster load
+          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/sp_auto,q_auto,f_auto/') : baseUrl
         },
         {
           label: '1080p',
           value: '1080p',
-          // Explicitly set width to trigger standard scaling which is more reliable
-          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/w_1920,q_auto,f_auto/') : baseUrl
+          // Streaming transformation with width constraint
+          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/sp_auto,w_1920,q_auto,f_auto/') : baseUrl
         },
         {
           label: '720p',
           value: '720p',
-          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/w_1280,q_auto,f_auto/') : baseUrl
+          // Lower resolution for faster load on slow connections
+          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/sp_auto,w_1280,q_auto,f_auto/') : baseUrl
         },
         {
           label: '480p',
           value: '480p',
-          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/w_854,q_auto,f_auto/') : baseUrl
+          // Even lower resolution for very fast load
+          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/sp_auto,w_854,q_auto,f_auto/') : baseUrl
         },
         {
           label: '360p',
           value: '360p',
-          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/w_640,q_auto,f_auto/') : baseUrl
+          // Lowest resolution for fastest load on slow connections
+          url: cleanUrl.includes('/upload/') ? cleanUrl.replace('/upload/', '/upload/sp_auto,w_640,q_auto,f_auto/') : baseUrl
         }
       ]
       setAvailableResolutions(resolutions)

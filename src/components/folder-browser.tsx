@@ -39,7 +39,7 @@ import { fileService, type FolderItem, type FolderFilters, type FilePagination }
 
 interface FolderBrowserProps {
   onFolderSelect?: (folder: FolderItem) => void
-  onFolderOpen?: (folderId: string) => void
+  onFolderOpen?: (folderId: string | undefined) => void
   currentFolderId?: string
   showCreateButton?: boolean
   className?: string

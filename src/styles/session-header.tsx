@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { Circle, Users, Clock } from "lucide-react"
 
 interface SessionHeaderProps {

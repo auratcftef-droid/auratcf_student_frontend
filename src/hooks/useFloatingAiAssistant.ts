@@ -37,13 +37,13 @@ export function useFloatingAiAssistant({
     // Update context when props change
     setContext({
       page,
-      userLevel: user?.currentLevel || undefined,
+      userLevel: (user as any)?.currentLevel || undefined,
       simulationType,
       country,
       immigrationType,
       language
     });
-  }, [page, user?.currentLevel, simulationType, country, immigrationType, language]);
+  }, [page, (user as any)?.currentLevel, simulationType, country, immigrationType, language]);
 
   // Helper function to update context dynamically
   const updateContext = (updates: Partial<AssistantContext>) => {

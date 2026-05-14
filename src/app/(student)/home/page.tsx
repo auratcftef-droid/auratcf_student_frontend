@@ -136,7 +136,7 @@ export default function StudentHomePage() {
             <PersonalizedGreeting />
 
             {/* Main Content Container */}
-            <div id="content" className="container mx-auto max-w-screen-2xl px-4 md:px-8">
+            <div id="content" className="container mx-auto px-4 md:px-8">
               {/* Smart Dashboard Analytics */}
               <SmartDashboard />
 

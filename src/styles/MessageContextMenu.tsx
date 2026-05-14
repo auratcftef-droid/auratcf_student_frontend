@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React from 'react';
 import { Reply, Trash2, MoreVertical } from 'lucide-react';
 

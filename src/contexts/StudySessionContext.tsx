@@ -5,10 +5,12 @@ import { apiClient } from "@/lib/api-client"
 
 interface StudySessionData {
   isActive: boolean
+  isPaused?: boolean
   currentDuration: number
   totalTimeToday: number
   progress: number
   targetTime?: number
+  timeRemaining?: number
   isRunning?: boolean
   startTime?: string
   endTime?: string
@@ -22,6 +24,8 @@ interface StudySessionContextType {
   loading: boolean
   startStudySession: (targetTime?: number) => Promise<void>
   stopStudySession: () => Promise<void>
+  resumeStudySession: () => Promise<void>
+  completeStudySession: () => Promise<void>
   resetStudySession: () => Promise<void>
   fetchStudySession: () => Promise<void>
 }
@@ -40,16 +44,23 @@ export function StudySessionProvider({ children }: { children: ReactNode }) {
       if (response.success) {
         const sessionData = response.data as StudySessionData
         setStudySession(sessionData)
-        if (sessionData.isActive) {
+        // Restore timer from backend currentDuration (ms -> seconds)
+        setStudyTimer(Math.floor(sessionData.currentDuration / 1000))
+        if (sessionData.isActive && !sessionData.isPaused) {
           setIsTimerRunning(true)
-          // Start timer from 0 for new sessions
-          setStudyTimer(0)
+        } else {
+          setIsTimerRunning(false)
         }
       }
     } catch (error) {
       console.error('Error fetching study session:', error)
     }
   }
+
+  // Initial fetch on mount
+  useEffect(() => {
+    fetchStudySession()
+  }, [])
 
   const startStudySession = async (targetTime?: number) => {
     try {
@@ -58,10 +69,13 @@ export function StudySessionProvider({ children }: { children: ReactNode }) {
         targetTime: targetTime
       })
       if (response.success) {
-        setStudySession(response.data as StudySessionData)
-        setIsTimerRunning(true)
-        // Always start timer from 0 when starting a new session
-        setStudyTimer(0)
+        const data = response.data as StudySessionData
+        setStudySession(data)
+        if (data.isActive && !data.isPaused) {
+          setIsTimerRunning(true)
+          // If session already existed (resumed), sync timer from backend instead of resetting to 0
+          setStudyTimer(Math.floor(data.currentDuration / 1000))
+        }
       }
     } catch (error) {
       console.error('Error starting study session:', error)
@@ -70,16 +84,56 @@ export function StudySessionProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // Pause the session (stops timer, keeps session alive)
   const stopStudySession = async () => {
     try {
       setLoading(true)
       const response = await apiClient.post('/home/study-session/stop')
       if (response.success) {
-        setStudySession(response.data as StudySessionData)
+        const data = response.data as StudySessionData
+        setStudySession(data)
         setIsTimerRunning(false)
+        // Sync timer to the exact paused duration from backend
+        setStudyTimer(Math.floor(data.currentDuration / 1000))
       }
     } catch (error) {
-      console.error('Error stopping study session:', error)
+      console.error('Error pausing study session:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Resume a paused session
+  const resumeStudySession = async () => {
+    try {
+      setLoading(true)
+      const response = await apiClient.post('/home/study-session/resume')
+      if (response.success) {
+        const data = response.data as StudySessionData
+        setStudySession(data)
+        setIsTimerRunning(true)
+        // Sync timer from backend so it continues exactly where it left off
+        setStudyTimer(Math.floor(data.currentDuration / 1000))
+      }
+    } catch (error) {
+      console.error('Error resuming study session:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Complete (finish) the session - adds to history
+  const completeStudySession = async () => {
+    try {
+      setLoading(true)
+      const response = await apiClient.post('/home/study-session/complete')
+      if (response.success) {
+        setStudySession(response.data as StudySessionData)
+        setIsTimerRunning(false)
+        setStudyTimer(0)
+      }
+    } catch (error) {
+      console.error('Error completing study session:', error)
     } finally {
       setLoading(false)
     }
@@ -101,30 +155,20 @@ export function StudySessionProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  // Timer effect - countdown from target time
+  // Timer effect - count UP elapsed time
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null
     
-    if (isTimerRunning && studySession?.targetTime) {
-      // Start countdown from target time
-      setStudyTimer(studySession.targetTime)
-      
+    if (isTimerRunning) {
       interval = setInterval(() => {
-        setStudyTimer((prev) => {
-          if (prev <= 1) {
-            // Timer reached 0 - objective achieved
-            setIsTimerRunning(false)
-            return 0
-          }
-          return prev - 1
-        })
+        setStudyTimer((prev) => prev + 1)
       }, 1000)
     }
 
     return () => {
       if (interval) clearInterval(interval)
     }
-  }, [isTimerRunning, studySession?.targetTime])
+  }, [isTimerRunning])
 
   // Sync with backend every 30 seconds when timer is running
   useEffect(() => {
@@ -148,6 +192,8 @@ export function StudySessionProvider({ children }: { children: ReactNode }) {
     loading,
     startStudySession,
     stopStudySession,
+    resumeStudySession,
+    completeStudySession,
     resetStudySession,
     fetchStudySession
   }
