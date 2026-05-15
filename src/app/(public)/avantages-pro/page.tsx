@@ -10,7 +10,9 @@ import {
   Clock,
   Filter,
   ChevronDown,
-  Loader2
+  Loader2,
+  Crown,
+  UserCheck
 } from "lucide-react"
 import { useLang } from "@/components/language-provider"
 import { useAuth } from "@/hooks/useAuth"
@@ -480,37 +482,59 @@ export default function AvantagesProPage() {
             
       <main className="relative z-10 flex-grow">
         {/* Hero Section */}
-        <section className="relative py-20 md:py-32 px-4 sm:px-6 lg:px-8 text-center overflow-hidden">
-          <div className="relative z-10 mx-auto max-w-4xl">
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="text-5xl md:text-7xl font-black leading-tight tracking-tighter"
-              style={{ fontFamily: 'Inter, sans-serif' }}
-            >
-              <span className="text-black dark:text-white">Pro Certifiés </span>
-              <span className="text-[#2ECC71]">Formateurs</span>
-            </motion.h1>
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="mt-6 text-[#5f8c6e] dark:text-gray-300 text-lg md:text-xl max-w-2xl mx-auto"
-              style={{ fontFamily: 'Inter, sans-serif' }}
-            >
-              {t(
-                "Accès exclusif pour les membres Pro pour réserver des sessions personnalisées en tête-à-tête avec des formateurs experts et certifiés.",
-                "Exclusive access for Pro members to book personalized 1-on-1 sessions with expert, certified trainers."
-              )}
-            </motion.p>
+        <section className="relative overflow-hidden" style={{ minHeight: '40vh' }}>
+          <Image
+            src="https://images.unsplash.com/photo-1516321497487-e288fb19713f?w=1920&q=80"
+            alt={t("Formateur expert en session individuelle", "Expert tutor in one-on-one session")}
+            fill
+            className="object-cover"
+            priority
+            style={{ filter: 'brightness(0.50)' }}
+          />
+          {/* Left green accent strip */}
+          <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#2ECC71]" />
+
+          <div className="absolute inset-0 flex flex-col justify-end">
+            <div className="max-w-[1400px] mx-auto px-6 lg:px-12 pb-10 w-full">
+              {/* Pill */}
+              <div className="inline-flex items-center gap-2 bg-[#2ECC71] px-4 py-1.5 mb-5">
+                <Crown className="w-3.5 h-3.5 text-black" />
+                <span className="text-xs font-bold uppercase tracking-[0.2em] text-black">
+                  {t('Accès Exclusif PRO', 'Exclusive PRO Access')}
+                </span>
+              </div>
+
+              <h1 className="text-4xl md:text-6xl font-black text-white uppercase tracking-tighter leading-none mb-4">
+                {t('Formateurs', 'Expert')}<br />
+                <span className="text-[#2ECC71]">{t('Certifiés', 'Tutors')}</span>
+              </h1>
+
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <p className="text-sm md:text-base text-white/80 max-w-lg leading-relaxed">
+                  {t(
+                    'Trouvez le formateur idéal et réservez une session individuelle adaptée à votre niveau et vos objectifs TCF/TEF. Un suivi personnalisé, à votre rythme.',
+                    'Find the right tutor and book a one-on-one session tailored to your level and TCF/TEF goals. Personalised support, at your own pace.'
+                  )}
+                </p>
+
+                {managers.length > 0 && (
+                  <div className="hidden md:flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 border border-white/20">
+                    <UserCheck className="w-5 h-5 text-[#2ECC71]" />
+                    <div>
+                      <p className="text-xs text-white/60 uppercase tracking-wide">{t('Disponibles', 'Available')}</p>
+                      <p className="text-xl font-black text-white">{managers.length}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </section>
 
         {/* Search & Filter Bar */}
-        <section className="px-4 sm:px-6 lg:px-8 -mt-16 relative z-20">
+        <section id="formateurs" className="px-4 sm:px-6 lg:px-8 relative z-20 py-8 scroll-mt-24 border-b border-black/5 dark:border-white/10 bg-white dark:bg-zinc-900">
           <div className="mx-auto max-w-5xl">
-            <div className="glass-card rounded-2xl p-4 shadow-xl border border-white/30 dark:border-white/10">
+            <div className="p-0">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Search Input */}
                 <label className="flex flex-col w-full">
@@ -600,9 +624,9 @@ export default function AvantagesProPage() {
         </section>
 
         {/* Trainers Section */}
-        <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8">
+        <section className="pt-8 pb-16 px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-7xl">
-            <h2 className="text-black dark:text-white text-3xl font-bold leading-tight tracking-tight px-4 pb-8" style={{ fontFamily: 'Inter, sans-serif' }}>
+            <h2 className="text-black dark:text-white text-3xl font-bold leading-tight tracking-tight px-4 pb-4" style={{ fontFamily: 'Inter, sans-serif' }}>
                 {t("Formateurs Disponibles", "Available Trainers")}
               </h2>
             

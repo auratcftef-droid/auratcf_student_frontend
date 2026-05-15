@@ -121,6 +121,11 @@ class ApiClient {
         const status = error.response?.status || error.code || 'NETWORK_ERROR';
         const url = error.config?.url || 'unknown';
         const method = error.config?.method?.toUpperCase() || 'UNKNOWN';
+        const isCanceledRequest = error.code === 'ERR_CANCELED' || error.name === 'CanceledError' || error.message === 'canceled';
+
+        if (isCanceledRequest) {
+          return Promise.reject(error)
+        }
 
         console.error(`API Error: ${method} ${url} - Status: ${status}`, {
           message: error.message,
@@ -326,6 +331,17 @@ class ApiClient {
       return response.data as ApiResponse<T>
     } catch (error: any) {
       const status = error.response?.status || error.code || 'NETWORK_ERROR';
+      const isCanceledRequest = error.code === 'ERR_CANCELED' || error.name === 'CanceledError' || error.message === 'canceled';
+
+      if (isCanceledRequest) {
+        return {
+          success: false,
+          error: {
+            message: 'Request canceled',
+            code: 'ERR_CANCELED'
+          }
+        } as ApiResponse<T>
+      }
 
       // Handle network errors gracefully - don't log as errors for notifications endpoint
       const isNetworkError = error.code === 'ERR_NETWORK' || error.code === 'ECONNREFUSED' || !error.response;

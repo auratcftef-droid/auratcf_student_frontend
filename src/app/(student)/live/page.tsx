@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Calendar, Clock, Users, Video, Lock, UserCheck, MessageCircle, Star, Crown, Shield, UserPlus, AlertCircle, ChevronDown, Check, MoreVertical, BookmarkPlus, Bell, Search, PlayCircle, XCircle } from "lucide-react"
+import { Calendar, Clock, Users, Video, Lock, UserCheck, MessageCircle, Star, Crown, Shield, UserPlus, AlertCircle, ChevronDown, Check, MoreVertical, BookmarkPlus, Bell, Search, PlayCircle, XCircle, CalendarCheck2, HeadphonesIcon } from "lucide-react"
 import { useLang } from "@/components/language-provider"
 import { useAuth } from "@/hooks/useAuth"
 import { useApi } from "@/hooks/useApi"
@@ -522,40 +522,146 @@ export default function LivePage() {
 
   const weeklySchedule = getWeeklySchedule()
 
+  // Full page loading skeleton
+  if (loading && sessions.length === 0 && upcomingSessions.length === 0) {
+    return (
+      <PageShell>
+        <div className="relative min-h-screen w-full overflow-x-hidden bg-white dark:bg-black">
+          {/* Hero skeleton - full width */}
+          <div className="relative overflow-hidden bg-zinc-200 dark:bg-zinc-800 animate-pulse" style={{ minHeight: '40vh' }}>
+            <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#2ECC71]/40" />
+            <div className="absolute inset-0 flex flex-col justify-end">
+              <div className="max-w-[1400px] mx-auto px-6 lg:px-12 pb-16 w-full space-y-4">
+                <div className="h-7 w-56 bg-black/10 dark:bg-white/10" />
+                <div className="h-16 w-72 bg-black/10 dark:bg-white/10" />
+                <div className="h-16 w-48 bg-black/10 dark:bg-white/10" />
+                <div className="space-y-2">
+                  <div className="h-4 w-full max-w-xl bg-black/5 dark:bg-white/5" />
+                  <div className="h-4 w-5/6 max-w-lg bg-black/5 dark:bg-white/5" />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <div className="h-12 w-40 bg-black/10 dark:bg-white/10" />
+                  <div className="h-12 w-36 bg-black/5 dark:bg-white/5" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <main className="py-10 sm:py-12">
+              {/* Search card skeleton */}
+              <div className="rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-zinc-900/60 p-5 shadow-sm mb-12">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="h-12 bg-black/5 dark:bg-white/5 rounded-xl animate-pulse" />
+                  <div className="h-12 bg-black/5 dark:bg-white/5 rounded-xl animate-pulse" />
+                  <div className="h-12 bg-black/5 dark:bg-white/5 rounded-xl animate-pulse" />
+                </div>
+              </div>
+
+              {/* Section title skeleton */}
+              <div className="h-8 w-72 bg-black/10 dark:bg-white/10 rounded-lg animate-pulse mb-6" />
+
+              {/* Cards skeleton */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+                {[...Array(6)].map((_, i) => (
+                  <div key={i} className="rounded-2xl border border-black/5 dark:border-white/10 bg-white dark:bg-zinc-900/60 p-5 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-full bg-black/5 dark:bg-white/5 animate-pulse" />
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-24 bg-black/5 dark:bg-white/5 rounded animate-pulse" />
+                          <div className="h-2.5 w-16 bg-black/5 dark:bg-white/5 rounded animate-pulse" />
+                        </div>
+                      </div>
+                      <div className="h-5 w-16 bg-black/5 dark:bg-white/5 rounded-full animate-pulse" />
+                    </div>
+                    <div className="h-5 w-3/4 bg-black/10 dark:bg-white/10 rounded animate-pulse" />
+                    <div className="h-4 w-1/2 bg-black/5 dark:bg-white/5 rounded animate-pulse" />
+                    <div className="flex gap-2">
+                      <div className="h-6 w-20 bg-black/5 dark:bg-white/5 rounded-full animate-pulse" />
+                      <div className="h-6 w-10 bg-black/5 dark:bg-white/5 rounded-full animate-pulse" />
+                    </div>
+                    <div className="h-1.5 w-full bg-black/5 dark:bg-white/5 rounded-full animate-pulse" />
+                    <div className="h-11 w-full bg-black/10 dark:bg-white/10 rounded-xl animate-pulse" />
+                  </div>
+                ))}
+              </div>
+            </main>
+          </div>
+        </div>
+      </PageShell>
+    )
+  }
+
   return (
     <PageShell>
       <div className="relative min-h-screen w-full overflow-x-hidden bg-white dark:bg-black">
 
-        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {/* Hero Section */}
-          <main className="py-16 sm:py-24">
-            <div className="text-center mb-16">
-              <div className="max-w-4xl mx-auto">
-                <div className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-800 rounded-full border border-slate-200 dark:border-slate-700 mb-6">
-                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                    {t("En direct", "Live")}
-                  </span>
-                </div>
+        {/* Hero Section - full width outside max-w container */}
+        <section className="relative overflow-hidden" style={{ minHeight: '40vh' }}>
+          <Image
+            src="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=1920&q=80"
+            alt={t("Sessions live en classe", "Live classroom sessions")}
+            fill
+            className="object-cover"
+            priority
+            style={{ filter: 'brightness(0.52)' }}
+          />
+          {/* Left green accent strip */}
+          <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#2ECC71]" />
 
-                <h1 className="text-5xl md:text-7xl font-black tracking-tighter">
-                  <span className="text-[#1A1A1A] dark:text-[#E0E0E0]">Aura</span>
-                  <span className="text-[#06f957]"> Live</span>
-                  <span className="text-[#1A1A1A] dark:text-[#E0E0E0]"> Sessions</span>
-                </h1>
-                <p className="mt-4 max-w-2xl mx-auto text-lg text-[#555555] dark:text-[#AAAAAA]">
-                  {t(
-                    "Découvrez l'avenir de l'apprentissage interactif avec nos experts certifiés, en direct et directement chez vous.",
-                    "Experience the future of interactive learning with our certified experts, live and direct to you."
-                  )}
-                </p>
+          <div className="absolute inset-0 flex flex-col justify-end">
+            <div className="max-w-[1400px] mx-auto px-6 lg:px-12 pb-10 w-full">
+              {/* Pill */}
+              <div className="inline-flex items-center gap-2 bg-[#2ECC71] px-4 py-1.5 mb-5">
+                <Video className="w-3.5 h-3.5 text-black" />
+                <span className="text-xs font-bold uppercase tracking-[0.2em] text-black">
+                  {t('Sessions en direct TCF / TEF', 'Live TCF / TEF Sessions')}
+                </span>
+              </div>
+
+              <h1 className="text-4xl md:text-6xl font-black text-white uppercase tracking-tighter leading-none mb-4">
+                {t('Aura', 'Aura')}<br />
+                <span className="text-[#2ECC71]">{t('Live', 'Live')}</span>
+              </h1>
+
+              <p className="text-base md:text-lg text-white/80 max-w-xl mb-8 leading-relaxed">
+                {t(
+                  'Apprenez en direct avec des experts certifiés TCF/TEF. Posez vos questions, pratiquez en temps réel et progressez plus vite grâce à des sessions interactives conçues pour vous.',
+                  'Learn live with certified TCF/TEF experts. Ask questions, practice in real time, and progress faster with interactive sessions built for you.'
+                )}
+              </p>
+
+              <div className="flex flex-wrap gap-3 items-center">
+                <Link
+                  href="/avantages-pro"
+                  className="inline-flex items-center gap-2 h-12 px-8 bg-[#2ECC71] hover:bg-[#27AE60] text-black font-bold text-sm uppercase tracking-wider transition-colors"
+                  style={{ borderRadius: 0 }}
+                >
+                  <HeadphonesIcon className="w-4 h-4" />
+                  {t('Besoin d\'un accompagnement ?', 'Need guidance?')}
+                </Link>
+
+                {sessions.length > 0 && (
+                  <div className="ml-auto hidden md:flex items-center gap-3 bg-black/40 backdrop-blur-sm px-5 py-3 border border-white/20">
+                    <CalendarCheck2 className="w-5 h-5 text-[#2ECC71]" />
+                    <div>
+                      <p className="text-xs text-white/60 uppercase tracking-wide">{t('Disponibles', 'Available')}</p>
+                      <p className="text-xl font-black text-white">{sessions.length}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
+          </div>
+        </section>
 
-            {/* Search/Filter Bar - Sticky Glass Card */}
-            <section className="px-4 sm:px-6 lg:px-8 -mt-16 relative z-20 mb-12">
-              <div className="mx-auto max-w-5xl">
-                <div className="glass-card  p-4 shadow-xl border border-white/30 dark:border-white/10">
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <main className="py-10 sm:py-14">
+
+            {/* Search/Filter Bar - Clean Floating Card */}
+            <section id="sessions" className="relative z-20 mb-10 scroll-mt-24">
+              <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 backdrop-blur p-4 sm:p-5 shadow-sm hover:shadow-md transition-shadow">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* Search Input */}
                     <label className="flex flex-col w-full">
@@ -675,14 +781,37 @@ export default function LivePage() {
                       )}
                     </div>
                   </div>
-                  <div className="mt-4 flex justify-end">
-                    <Link href="/avantages-pro">
-                      <Button className="bg-[#2ECC71] text-white font-bold hover:bg-[#2ECC71]/90 transition-colors whitespace-nowrap">
-                        {t("Avantages PRO", "PRO Benefits")}
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
+
+                  {/* Active filters summary */}
+                  {(searchTerm || selectedCategory !== "all" || selectedLevel !== "all") && (
+                    <div className="mt-3 flex items-center gap-2 flex-wrap pt-3 border-t border-slate-200 dark:border-zinc-800">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{t("Filtres actifs:", "Active filters:")}</span>
+                      {searchTerm && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
+                          {searchTerm}
+                          <button onClick={() => setSearchTerm("")} className="hover:text-emerald-900 dark:hover:text-emerald-300">
+                            <XCircle className="h-3 w-3" />
+                          </button>
+                        </span>
+                      )}
+                      {selectedCategory !== "all" && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
+                          {selectedCategory}
+                          <button onClick={() => setSelectedCategory("all")} className="hover:text-emerald-900 dark:hover:text-emerald-300">
+                            <XCircle className="h-3 w-3" />
+                          </button>
+                        </span>
+                      )}
+                      {selectedLevel !== "all" && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">
+                          {selectedLevel}
+                          <button onClick={() => setSelectedLevel("all")} className="hover:text-emerald-900 dark:hover:text-emerald-300">
+                            <XCircle className="h-3 w-3" />
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                  )}
               </div>
             </section>
 
@@ -708,12 +837,21 @@ export default function LivePage() {
             {!loading && !error && (
               <>
                 {/* Available Live Sessions Section */}
-                <h2 className="text-3xl font-bold tracking-tight px-4 pb-3 pt-5 mb-6 text-[#1A1A1A] dark:text-[#E0E0E0]">
-                  {t("Sessions Live Disponibles", "Available")} <span className="text-[#06f957]">{t("Live", "Live")}</span> {t("Sessions", "Sessions")}
-                </h2>
+                <div className="flex items-end justify-between gap-4 mb-6">
+                  <div>
+                    <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] dark:text-white">
+                      {t("Sessions Live", "Live Sessions")} <span className="text-[#06f957]">{t("Disponibles", "Available")}</span>
+                    </h2>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                      {filteredSessions.length > 0
+                        ? t(`${filteredSessions.length} session${filteredSessions.length > 1 ? 's' : ''} correspondant à votre recherche`, `${filteredSessions.length} session${filteredSessions.length > 1 ? 's' : ''} matching your search`)
+                        : t("Découvrez nos prochaines sessions", "Discover our upcoming sessions")}
+                    </p>
+                  </div>
+                </div>
 
                 {/* Session Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-24">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-24">
                   {loading && sessions.length === 0 ? (
                     // Skeletons for sessions
                     [...Array(6)].map((_, i) => (
@@ -731,14 +869,24 @@ export default function LivePage() {
                       </div>
                     ))
                   ) : filteredSessions.length === 0 ? (
-                    <div className="col-span-full text-center py-12">
-                      <Video className="h-12 w-12 text-[#555555] dark:text-[#AAAAAA] mx-auto mb-4" />
-                      <h3 className="text-lg font-semibold text-[#1A1A1A] dark:text-[#E0E0E0] mb-2">
+                    <div className="col-span-full rounded-2xl border border-dashed border-slate-300 dark:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/30 text-center py-16 px-6">
+                      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-sm">
+                        <Video className="h-6 w-6 text-slate-400" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-1.5">
                         {t("Aucune session trouvée", "No sessions found")}
                       </h3>
-                      <p className="text-[#555555] dark:text-[#AAAAAA]">
-                        {t("Essayez de modifier vos filtres ou revenez plus tard", "Try adjusting your filters or check back later")}
+                      <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                        {t("Essayez de modifier vos filtres ou revenez plus tard pour découvrir de nouvelles sessions.", "Try adjusting your filters or check back later for new sessions.")}
                       </p>
+                      {(searchTerm || selectedCategory !== "all" || selectedLevel !== "all") && (
+                        <button
+                          onClick={() => { setSearchTerm(""); setSelectedCategory("all"); setSelectedLevel("all") }}
+                          className="mt-5 inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium hover:opacity-90 transition-opacity"
+                        >
+                          {t("Réinitialiser les filtres", "Reset filters")}
+                        </button>
+                      )}
                     </div>
                   ) : (
                     filteredSessions.slice(0, 6).map((session) => {
@@ -751,7 +899,7 @@ export default function LivePage() {
                       const StatusIcon = status?.icon || Calendar
 
                       return (
-                        <div key={session.id} className="glass-card  p-6 flex flex-col gap-4 hover:-translate-y-1 hover:shadow-2xl transition-all duration-300">
+                        <div key={session.id} className="group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-5 flex flex-col gap-4 shadow-sm hover:shadow-lg hover:border-emerald-200 dark:hover:border-emerald-900/60 hover:-translate-y-0.5 transition-all duration-300">
                           {/* Instructor & Status */}
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
@@ -923,11 +1071,16 @@ export default function LivePage() {
                 </div>
 
                 {/* Weekly Schedule Section */}
-                <div className="mt-24">
-                  <div className="flex items-center justify-between px-4 pb-3 pt-5 mb-6">
-                    <h2 className="text-3xl font-bold tracking-tight text-[#1A1A1A] dark:text-[#E0E0E0]">
-                      {t("Programme", "Weekly")} <span className="text-[#06f957]">{t("Hebdomadaire", "Schedule")}</span>
-                    </h2>
+                <div className="mt-20">
+                  <div className="flex items-end justify-between gap-4 mb-6">
+                    <div>
+                      <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] dark:text-white">
+                        {t("Programme", "Weekly")} <span className="text-[#06f957]">{t("Hebdomadaire", "Schedule")}</span>
+                      </h2>
+                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                        {t("Aperçu des sessions à venir cette semaine", "Overview of upcoming sessions this week")}
+                      </p>
+                    </div>
                     <div className="flex items-center gap-2">
                       <button className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full glass-chip hover:bg-white/70 dark:hover:bg-black/50 transition-colors">
                         <ChevronDown className="h-5 w-5 text-[#1A1A1A] dark:text-[#E0E0E0] rotate-90" />

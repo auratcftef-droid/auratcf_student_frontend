@@ -54,7 +54,7 @@ export default function CourseExplorer() {
       const parsed = JSON.parse(raw)
       if (!parsed?.data || !parsed?.timestamp) return null
       if (Date.now() - parsed.timestamp > CACHE_TTL) return null
-      return Array.isArray(parsed.data) ? parsed.data : null
+      return Array.isArray(parsed.data) && parsed.data.length > 0 ? parsed.data : null
     } catch { return null }
   }
 
@@ -82,15 +82,18 @@ export default function CourseExplorer() {
     inFlightRef.current = true
     const uid = user.id
     try {
-      const apiResponse = await apiClient.get('/courses/enrolled?limit=8')
+      const apiResponse = await apiClient.get('/courses/enrolled?limit=8', { timeout: 15000 })
       if (!mountedRef.current) return
       if (apiResponse.success) {
         const list = extractCourses(apiResponse)
         // Stale-while-revalidate: only replace cached data if API returns results,
         // OR if we never had cached data to begin with (first load).
-        if (list.length > 0 || !hasCachedDataRef.current) {
+        if (list.length > 0) {
           setCourses(list)
           writeCache(uid, list)
+          if (mountedRef.current) setFetchError(false)
+        } else if (!hasCachedDataRef.current) {
+          setCourses([])
           if (mountedRef.current) setFetchError(false)
         }
       } else {
