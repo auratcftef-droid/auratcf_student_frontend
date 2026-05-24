@@ -24,7 +24,7 @@ import {
 } from "lucide-react"
 import { useLang } from "./language-provider"
 import { useSession } from "./use-session"
-import { apiClient } from "@/lib/api-client"
+import { DashboardDataService } from "@/lib/services/dashboardDataService"
 import Link from "next/link"
 import { usePusher } from "@/hooks/usePusher"
 
@@ -112,10 +112,13 @@ export default function SmartDashboard() {
   }, [])
 
   const fetchDashboardData = async (forceRefresh = false) => {
+    if (!user?.id) return
     try {
-      const response = await apiClient.get('/home/dashboard')
-      if (response.success && response.data) {
-        setDashboardData(response.data)
+      const result = await DashboardDataService.fetchDashboardData(user.id, forceRefresh)
+      if (result.success && result.data) {
+        setDashboardData(result.data)
+      } else if (result.error) {
+        console.error('Dashboard fetch error:', result.error.message)
       }
     } catch (err) {
       console.error('Dashboard fetch error:', err)
@@ -142,10 +145,14 @@ export default function SmartDashboard() {
       console.log('Dashboard update received via Pusher:', data)
       if (data.dashboardData) {
         setDashboardData(data.dashboardData)
-        const cacheKey = `smart_dashboard_${user.id}`
-        localStorage.setItem(cacheKey, JSON.stringify(data.dashboardData))
-        localStorage.setItem(`${cacheKey}_timestamp`, Date.now().toString())
+        // Unified cache is handled by DashboardDataService
       }
+    })
+
+    // Listen for achievement unlocked
+    channel.bind('achievement-unlocked', () => {
+      // Invalidate and refresh
+      fetchDashboardData(true)
     })
 
     // Listen for XP updates

@@ -1,18 +1,22 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
 import { VideoGrid } from "@/components/video-grid"
 import { ChatPanel } from "@/components/chat-panel"
-import { SessionHeader } from "@/components/session-header"
-import { Mic, MicOff, Video, VideoOff, MonitorUp, MessageSquare, Hand, PhoneOff, Users } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { useAuth } from "@/hooks/useAuth"
+import { Mic, MicOff, Video, VideoOff, MessageSquare, Hand, PhoneOff, Users, LogIn, XCircle, AlertCircle, X, MonitorUp } from "lucide-react"
+import { useAuth } from "@/contexts/AuthContext"
 import { apiClient } from "@/lib/api-client"
+import { socketService } from "@/lib/services/socketService"
 
 // Dynamic import for AgoraRTC to avoid SSR issues
 let AgoraRTC: any = null
+let globalAgoraClient: any = null // Singleton client instance
+// Module-level guards — survive StrictMode component remounts
+let globalJoining = false
+let globalJoined = false
+let globalInitStarted = false
+
 if (typeof window !== 'undefined') {
   import("agora-rtc-sdk-ng").then((module) => {
     AgoraRTC = module.default
@@ -27,7 +31,16 @@ interface LiveSession {
   startTime: Date
   endTime?: Date
   participantCount: number
+  maxParticipants: number
   isRecording: boolean
+  createdBy?: {
+    id: string
+    firstName: string
+    lastName: string
+    email: string
+    profileImage?: string
+    profilePicture?: string
+  }
 }
 
 interface Participant {
@@ -37,6 +50,8 @@ interface Participant {
   isVideoOn: boolean
   isPresenting: boolean
   hasHandRaised: boolean
+  profilePicture?: string
+  role?: string
 }
 
 interface ChatMessage {
@@ -51,12 +66,13 @@ interface ChatMessage {
 export function StudentGroupSession() {
   const params = useParams()
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, isAuthenticated } = useAuth()
   const sessionId = params?.id as string
 
   const [isMicOn, setIsMicOn] = useState(false)
   const [isVideoOn, setIsVideoOn] = useState(false)
   const [isChatOpen, setIsChatOpen] = useState(false)
+  const [isScreenShareOpen, setIsScreenShareOpen] = useState(false)
   const [isHandRaised, setIsHandRaised] = useState(false)
   const [session, setSession] = useState<LiveSession | null>(null)
   const [participants, setParticipants] = useState<Participant[]>([])
@@ -64,6 +80,12 @@ export function StudentGroupSession() {
   const [isConnected, setIsConnected] = useState(false)
   const [unreadMessages, setUnreadMessages] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [isPeopleOpen, setIsPeopleOpen] = useState(false)
+  const [sessionFull, setSessionFull] = useState(false)
+  
+  // Call state: 'in-call' | 'left' | 'ended' | 'kicked'
+  const [callState, setCallState] = useState<'in-call' | 'left' | 'ended' | 'kicked'>('in-call')
+  const [callStateReason, setCallStateReason] = useState<string>('')
   
   // Agora related states
   const [agoraClient, setAgoraClient] = useState<any>(null)
@@ -72,11 +94,24 @@ export function StudentGroupSession() {
   const [localVideoStream, setLocalVideoStream] = useState<MediaStream | null>(null)
   const [isAgoraInitialized, setIsAgoraInitialized] = useState(false)
   const [isAgoraInitializing, setIsAgoraInitializing] = useState(false)
+  // Tracks all remote users actually present in the Agora channel (with optional video track for rendering)
+  const [agoraRemoteUsers, setAgoraRemoteUsers] = useState<{ uid: number; videoTrack?: any; audioTrack?: any }[]>([])
+  // Tracks the remote screen share track (separate from camera track)
+  const [remoteScreenShareTrack, setRemoteScreenShareTrack] = useState<any>(null)
+  const [remoteScreenShareUid, setRemoteScreenShareUid] = useState<number | null>(null)
+  // Socket-driven screen share state — most reliable signal from admin
+  const [isRemoteScreenSharing, setIsRemoteScreenSharing] = useState(false)
   
   // Refs for cleanup
   const agoraClientRef = useRef<any>(null)
   const localAudioTrackRef = useRef<any>(null)
   const localVideoTrackRef = useRef<any>(null)
+  
+  // Persistent guards - survive StrictMode double-mount
+  // These refs mirror the module-level globals for cleanup reference
+  const initStartedRef = useRef(false)
+  const joiningRef = useRef(false)
+  const joinedRef = useRef(false)
   
   // Device detection states
   const [hasCamera, setHasCamera] = useState<boolean | null>(null)
@@ -118,7 +153,7 @@ export function StudentGroupSession() {
   // Load session data
   useEffect(() => {
     const loadSessionData = async () => {
-      if (!sessionId) return
+      if (!sessionId || !user?.id || !isAuthenticated) return
 
       try {
         setLoading(true)
@@ -126,28 +161,50 @@ export function StudentGroupSession() {
         
         if (response.success && response.data) {
           const sessionData = (response.data as any).session
+          // Check if session is full before allowing entry
+          const currentCount = sessionData._count?.participants || 0
+          const maxCount = sessionData.maxParticipants || 999
+          const isAlreadyRegistered = sessionData.participants?.some((p: any) => p.userId === user?.id || p.user?.id === user?.id)
+          if (currentCount >= maxCount && !isAlreadyRegistered) {
+            setSessionFull(true)
+          }
+
           setSession({
             id: sessionData.id,
             title: sessionData.title || "Live Session",
             instructor: sessionData.createdBy ? `${sessionData.createdBy.firstName || ''} ${sessionData.createdBy.lastName || ''}`.trim() : "Instructor",
             status: (sessionData.status as "SCHEDULED" | "LIVE" | "ENDED") || "LIVE",
             startTime: new Date(sessionData.date),
-            participantCount: sessionData._count?.participants || 0,
-            isRecording: sessionData.isRecording || false
+            participantCount: currentCount,
+            maxParticipants: maxCount,
+            isRecording: sessionData.isRecording || false,
+            createdBy: sessionData.createdBy
           })
 
           // Fetch participants
           const participantsResponse = await apiClient.get(`/live-sessions/${sessionId}/participants`)
           if (participantsResponse.success) {
             const participantsData = (participantsResponse.data as any[]) || []
-            setParticipants(participantsData.map(p => ({
-              id: p.id,
-              name: p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim(),
-              isMuted: p.isMuted || false,
-              isVideoOn: p.isVideoOn || false,
-              isPresenting: p.isPresenting || false,
-              hasHandRaised: p.hasHandRaised || false
-            })))
+            const currentUserId = user?.id
+            const currentUserEmail = (user as any)?.email
+            const mapped = participantsData
+              .filter((p: any) => {
+                if (currentUserId && p.id === currentUserId) return false
+                if (currentUserEmail && p.email === currentUserEmail) return false
+                return true
+              })
+              .map((p: any) => ({
+                id: p.id,
+                name: p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim(),
+                isMuted: p.isMuted || false,
+                isVideoOn: p.isVideoOn || false,
+                isPresenting: p.isPresenting || false,
+                hasHandRaised: p.hasHandRaised || false,
+                profilePicture: p.profileImage || p.profilePicture || undefined,
+                role: p.role || 'STUDENT',
+              }))
+
+            setParticipants(mapped)
           }
 
           // Fetch chat messages
@@ -172,7 +229,140 @@ export function StudentGroupSession() {
     }
 
     loadSessionData()
-  }, [sessionId])
+  }, [sessionId, user?.id, isAuthenticated])
+
+  // Socket.IO integration for live session events
+  useEffect(() => {
+    if (!sessionId || !user?.id) return
+
+    const roomId = `live-session:${sessionId}`
+    let pollInterval: NodeJS.Timeout | null = null
+    let joined = false
+
+    // Initialize socket if not already connected
+    if (!socketService.getConnectionStatus() && user) {
+      socketService.initializeSocket(user)
+    }
+
+    // Wait for socket to be connected before joining the room
+    const tryJoinRoom = () => {
+      if (joined) return
+      if (socketService.getConnectionStatus()) {
+        socketService.joinRoom(roomId)
+        joined = true
+        console.log(`📡 Joined live session room: ${roomId}`)
+        if (pollInterval) {
+          clearInterval(pollInterval)
+          pollInterval = null
+        }
+      }
+    }
+
+    // Try immediately
+    tryJoinRoom()
+    
+    // Poll for socket connection if not ready yet (max 10 seconds)
+    if (!joined) {
+      let attempts = 0
+      pollInterval = setInterval(() => {
+        attempts++
+        tryJoinRoom()
+        if (joined || attempts >= 20) {
+          if (pollInterval) {
+            clearInterval(pollInterval)
+            pollInterval = null
+          }
+          if (!joined) {
+            console.warn(' Socket did not connect within 10s, live session events may not work')
+          }
+        }
+      }, 500)
+    }
+
+    // Handle session ended by host
+    const handleSessionEnded = (event: Event) => {
+      const data = (event as CustomEvent).detail
+      console.log('📹 Session ended event received:', data)
+      setCallState('ended')
+      setCallStateReason(data?.reason === 'cancelled' ? 'Session was cancelled' : 'The host ended the call')
+      
+      // Leave Agora
+      if (agoraClientRef.current) {
+        agoraClientRef.current.leave().catch(() => {})
+      }
+    }
+
+    // Handle being kicked from session
+    const handleSessionKicked = (event: Event) => {
+      const data = (event as CustomEvent).detail
+      console.log(' Kicked from session:', data)
+      setCallState('kicked')
+      setCallStateReason('You were removed from the call by the host')
+      
+      // Leave Agora
+      if (agoraClientRef.current) {
+        agoraClientRef.current.leave().catch(() => {})
+      }
+    }
+
+    // Handle participant left (update participants list)
+    const handleParticipantLeft = (event: Event) => {
+      const data = (event as CustomEvent).detail
+      console.log('👤 Participant left:', data)
+      if (data?.userId) {
+        setParticipants(prev => prev.filter(p => p.id !== data.userId))
+      }
+    }
+
+    // Handle remote participant hand raise
+    const handleRemoteHandRaise = (event: Event) => {
+      const data = (event as CustomEvent).detail
+      if (data?.userId) {
+        setParticipants(prev =>
+          prev.map(p => p.id === data.userId ? { ...p, hasHandRaised: !!data.raised } : p)
+        )
+      }
+    }
+
+    // Listen for screen share events from admin via socket
+    const handleScreenShareStart = () => {
+      setIsRemoteScreenSharing(true)
+      setIsScreenShareOpen(true) // Auto-open panel when sharing starts
+    }
+    const handleScreenShareStop = () => {
+      setIsRemoteScreenSharing(false)
+      setRemoteScreenShareTrack(null)
+      setRemoteScreenShareUid(null)
+      setIsScreenShareOpen(false) // Close panel when sharing stops
+    }
+    const rawSocket = (socketService as any).socket
+    if (rawSocket) {
+      rawSocket.on('live:screen-share:start', handleScreenShareStart)
+      rawSocket.on('live:screen-share:stop', handleScreenShareStop)
+    }
+
+    // Add event listeners
+    window.addEventListener('live-session:ended', handleSessionEnded)
+    window.addEventListener('live-session:kicked', handleSessionKicked)
+    window.addEventListener('live-session:participant-left', handleParticipantLeft)
+    window.addEventListener('live-session:hand-raise', handleRemoteHandRaise)
+
+    return () => {
+      // Cleanup
+      if (pollInterval) clearInterval(pollInterval)
+      if (joined) {
+        socketService.leaveRoom(roomId)
+      }
+      if (rawSocket) {
+        rawSocket.off('live:screen-share:start', handleScreenShareStart)
+        rawSocket.off('live:screen-share:stop', handleScreenShareStop)
+      }
+      window.removeEventListener('live-session:ended', handleSessionEnded)
+      window.removeEventListener('live-session:kicked', handleSessionKicked)
+      window.removeEventListener('live-session:participant-left', handleParticipantLeft)
+      window.removeEventListener('live-session:hand-raise', handleRemoteHandRaise)
+    }
+  }, [sessionId, user?.id])
 
   // Auto-refresh session data every 5 seconds
   useEffect(() => {
@@ -184,14 +374,26 @@ export function StudentGroupSession() {
         const participantsResponse = await apiClient.get(`/live-sessions/${sessionId}/participants`)
         if (participantsResponse.success) {
           const participantsData = (participantsResponse.data as any[]) || []
-          setParticipants(participantsData.map(p => ({
-            id: p.id,
-            name: p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim(),
-            isMuted: p.isMuted || false,
-            isVideoOn: p.isVideoOn || false,
-            isPresenting: p.isPresenting || false,
-            hasHandRaised: p.hasHandRaised || false
-          })))
+          const currentUserId = user?.id
+          const currentUserEmail = (user as any)?.email
+          setParticipants(
+            participantsData
+              .filter((p: any) => {
+                if (currentUserId && p.id === currentUserId) return false
+                if (currentUserEmail && p.email === currentUserEmail) return false
+                return true
+              })
+              .map((p: any) => ({
+                id: p.id,
+                name: p.name || `${p.firstName || ''} ${p.lastName || ''}`.trim(),
+                isMuted: p.isMuted || false,
+                isVideoOn: p.isVideoOn || false,
+                isPresenting: p.isPresenting || false,
+                hasHandRaised: p.hasHandRaised || false,
+                profilePicture: p.profileImage || p.profilePicture || undefined,
+                role: p.role || 'STUDENT',
+              }))
+          )
         }
 
         // Refresh messages (only update if there are new messages)
@@ -224,31 +426,23 @@ export function StudentGroupSession() {
     }, 5000) // Refresh every 5 seconds
 
     return () => clearInterval(refreshInterval)
-  }, [sessionId])
+  }, [sessionId, user?.id])
 
   // Cleanup: Leave session when component unmounts or user navigates away
   useEffect(() => {
-    const handleBeforeUnload = async () => {
-      if (sessionId && user?.id) {
-        try {
-          console.log("🚪 User navigating away, leaving session...")
-          // Use sendBeacon for reliable cleanup on page unload
-          navigator.sendBeacon(`/api/live-sessions/${sessionId}/leave`, JSON.stringify({}))
-        } catch (error) {
-          console.error("❌ Failed to leave session on unload:", error)
-        }
+    const handleBeforeUnload = () => {
+      // Just leave socket room - no API call needed for students leaving live call
+      if (sessionId) {
+        socketService.leaveRoom(`live-session:${sessionId}`)
       }
     }
 
     const handleUnload = async () => {
-      if (sessionId && user?.id) {
+      // Just disconnect from Agora - no backend /leave call needed
+      if (agoraClientRef.current) {
         try {
-          console.log("🚪 Component unmounting, leaving session...")
-          await apiClient.post(`/live-sessions/${sessionId}/leave`)
-          console.log("✅ Successfully left session on unmount")
-        } catch (error) {
-          console.error("❌ Failed to leave session on unmount:", error)
-        }
+          await agoraClientRef.current.leave()
+        } catch {}
       }
     }
 
@@ -263,6 +457,14 @@ export function StudentGroupSession() {
       
       // Also call leave on component unmount
       handleUnload()
+      
+      // Reset all module-level globals so a true page navigation starts fresh
+      if (globalAgoraClient && agoraClientRef.current === globalAgoraClient) {
+        globalAgoraClient = null
+        globalJoining = false
+        globalJoined = false
+        globalInitStarted = false
+      }
     }
   }, [sessionId, user?.id])
 
@@ -290,18 +492,15 @@ export function StudentGroupSession() {
 
   // Initialize Agora RTC
   useEffect(() => {
-    // Guard refs to prevent double initialization
-    const initStartedRef = { current: false }
-    const joiningRef = { current: false }
-    const joinedRef = { current: false }
-    
     const initAgora = async () => {
       if (!sessionId || !user?.id || isAgoraInitialized || isAgoraInitializing || typeof window === 'undefined') return
-      if (initStartedRef.current || joiningRef.current || joinedRef.current) {
-        console.log("⚠️ Agora initialization already in progress, skipping...")
+      // Use module-level flags — these survive StrictMode component remounts
+      if (globalInitStarted || globalJoining || globalJoined) {
+        console.log("Agora initialization already in progress (module-level guard), skipping...")
         return
       }
       
+      globalInitStarted = true
       initStartedRef.current = true
 
       try {
@@ -319,116 +518,152 @@ export function StudentGroupSession() {
           })
         }
 
-        const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" })
+        // Use singleton pattern - only create client once
+        let client = globalAgoraClient
+        if (!client) {
+          client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" })
+          globalAgoraClient = client
+          console.log("Created new Agora client")
+        } else {
+          console.log("Reusing existing Agora client, state:", client.connectionState)
+        }
+        
         setAgoraClient(client)
         agoraClientRef.current = client
 
-        // Get Agora token from backend
+        // If client is already connected or connecting, skip the join step entirely
+        // This prevents "Client already in connecting/connected state" errors
+        if (client.connectionState === 'CONNECTED' || client.connectionState === 'CONNECTING') {
+          console.log(` Client already in ${client.connectionState} state, skipping join`)
+          joinedRef.current = true
+          joiningRef.current = false
+          setIsAgoraInitialized(true)
+          setIsAgoraInitializing(false)
+          setIsConnected(true)
+          return
+        }
+
+        // Compute a stable positive numeric UID from user.id string
+        // This ensures: (1) same user always gets the same UID, (2) token UID matches join UID
+        let numericUid = 0
+        for (let i = 0; i < user.id.length; i++) {
+          const char = user.id.charCodeAt(i)
+          numericUid = ((numericUid << 5) - numericUid) + char
+          numericUid = numericUid & numericUid
+        }
+        numericUid = (Math.abs(numericUid) % 2147483646) + 1 // ensure 1 to 2^31-2, never 0
+
         const tokenResponse = await apiClient.post(`/agora/rtc/token`, {
           channelName: sessionId,
           role: "publisher",
-          uid: user.id,
+          uid: numericUid,
         })
 
         if (!tokenResponse.success || !tokenResponse.data) {
           throw new Error("Failed to get Agora RTC token")
         }
 
-        const tokenData = tokenResponse.data as { token: string; uid: number; originalUid?: string | number }
+        const tokenData = tokenResponse.data as { token: string; uid: number }
         if (!tokenData.token) {
           throw new Error("No token received from server")
         }
 
-        // Use numeric UID returned by backend (required by Agora)
-        const numericUid = tokenData.uid || (typeof tokenData.originalUid === 'number' ? tokenData.originalUid : parseInt(String(tokenData.originalUid || user.id), 10))
-        
-        // Convert string UID to numeric if needed
-        const finalNumericUid = typeof numericUid === 'number' ? numericUid : (() => {
-          let hash = 0
-          const uidStr = String(user.id)
-          for (let i = 0; i < uidStr.length; i++) {
-            const char = uidStr.charCodeAt(i)
-            hash = ((hash << 5) - hash) + char
-            hash = hash & hash // Convert to 32-bit integer
-          }
-          return Math.abs(hash) % 2147483647
-        })()
+        const { token, uid: assignedUid } = tokenData
+        const APP_ID = process.env.NEXT_PUBLIC_AGORA_APP_ID
 
-        const { token } = tokenData
-        const APP_ID = process.env.NEXT_PUBLIC_AGORA_APP_ID || "dddd690283894422ac4f4336bac4a325"
-
-        if (!APP_ID || APP_ID === "your-agora-app-id-here") {
-          console.warn("⚠️ Agora App ID not configured. Please set NEXT_PUBLIC_AGORA_APP_ID in .env")
+        if (!APP_ID) {
+          console.warn("Agora App ID not configured")
           setIsAgoraInitialized(false)
           return
         }
 
-        console.log("Joining Agora channel:", sessionId, "with App ID:", APP_ID, "UID:", finalNumericUid)
-        
-        // Check if already joined
         if (joinedRef.current) {
-          console.log("⚠️ Already joined, skipping join...")
+          console.log("Already joined, skipping...")
           return
         }
-        
+
+        // Final state check just before joining (token fetch is async, state may have changed)
+        if (client.connectionState === 'CONNECTED' || client.connectionState === 'CONNECTING') {
+          console.log(` Client state changed to ${client.connectionState} during token fetch, skipping join`)
+          joinedRef.current = true
+          setIsAgoraInitialized(true)
+          setIsAgoraInitializing(false)
+          setIsConnected(true)
+          return
+        }
+
+        globalJoining = true
         joiningRef.current = true
         try {
-          await client.join(APP_ID, sessionId, token, finalNumericUid)
+          // Join with the exact same UID used to generate the token — they MUST match
+          await client.join(APP_ID, sessionId, token, assignedUid)
+          globalJoined = true
           joinedRef.current = true
-          joiningRef.current = false
-          console.log("✅ Agora client joined successfully")
+          console.log("Agora client joined successfully with UID:", assignedUid)
           setIsAgoraInitialized(true)
           setIsAgoraInitializing(false)
           setIsConnected(true)
         } catch (joinError: any) {
-          joiningRef.current = false
-          if (joinError.code === 'UID_CONFLICT') {
-            console.log("⚠️ UID_CONFLICT detected, leaving and rejoining...")
-            try {
-              await client.leave()
-              await new Promise(resolve => setTimeout(resolve, 500)) // Wait before rejoining
-              await client.join(APP_ID, sessionId, token, finalNumericUid)
-              joinedRef.current = true
-              console.log("✅ Successfully rejoined after UID_CONFLICT")
-              setIsAgoraInitialized(true)
-              setIsAgoraInitializing(false)
-              setIsConnected(true)
-            } catch (retryError) {
-              console.error("❌ Failed to rejoin after UID_CONFLICT:", retryError)
-              throw retryError
-            }
-          } else {
-            throw joinError
+          // Gracefully handle StrictMode-induced aborts
+          if (joinError?.code === 'OPERATION_ABORTED' || joinError?.message?.includes('cancel token canceled')) {
+            console.log(" Join cancelled (likely StrictMode re-run), ignoring")
+            return
           }
+          // "Already in connecting/connected state" - treat as success
+          if (joinError?.message?.includes('already in connecting/connected state') || joinError?.code === 'INVALID_OPERATION') {
+            console.log(" Client already joined elsewhere, treating as success")
+            globalJoined = true
+            joinedRef.current = true
+            setIsAgoraInitialized(true)
+            setIsAgoraInitializing(false)
+            setIsConnected(true)
+            return
+          }
+          // On real failure reset module flags so next attempt can retry
+          globalInitStarted = false
+          throw joinError
+        } finally {
+          globalJoining = false
+          joiningRef.current = false
         }
 
-        // Handle remote users
+        // Track any user who enters/leaves the Agora channel
+        client.on("user-joined", (user: any) => {
+          setAgoraRemoteUsers(prev => prev.find(u => u.uid === user.uid) ? prev : [...prev, { uid: user.uid }])
+        })
+        client.on("user-left", (user: any) => {
+          setAgoraRemoteUsers(prev => prev.filter(u => u.uid !== user.uid))
+        })
+
+        // Handle remote media — subscribe and store tracks in React state for rendering
         client.on("user-published", async (user: any, mediaType: any) => {
           console.log("Remote user published:", user.uid, mediaType)
+          // Ensure tile exists before subscribe completes
+          setAgoraRemoteUsers(prev => prev.find(u => u.uid === user.uid) ? prev : [...prev, { uid: user.uid }])
           try {
             await client.subscribe(user, mediaType)
-            
             if (mediaType === "video") {
-              const remoteVideoTrack = user.videoTrack
-              if (remoteVideoTrack) {
-                const remoteVideoContainer = document.createElement("div")
-                remoteVideoContainer.id = `remote-video-${user.uid}`
-                remoteVideoContainer.style.width = "100%"
-                remoteVideoContainer.style.height = "100%"
-                
-                const videoGrid = document.querySelector('.grid')
-                if (videoGrid) {
-                  videoGrid.appendChild(remoteVideoContainer)
-                  remoteVideoTrack.play(remoteVideoContainer)
-                }
+              const track = user.videoTrack
+              // Detect screen share: browser labels screen capture tracks with 'screen'
+              const rawLabel: string = track?.getMediaStreamTrack?.()?.label || ''
+              const isScreenTrack = rawLabel.toLowerCase().includes('screen') ||
+                rawLabel.toLowerCase().includes('window') ||
+                rawLabel.toLowerCase().includes('tab') ||
+                rawLabel.toLowerCase().includes('entire')
+              if (isScreenTrack) {
+                setRemoteScreenShareTrack(track)
+                setRemoteScreenShareUid(user.uid)
+              } else {
+                setAgoraRemoteUsers(prev => prev.map(u =>
+                  u.uid === user.uid ? { ...u, videoTrack: track } : u
+                ))
               }
             }
-            
-            if (mediaType === "audio") {
-              const remoteAudioTrack = user.audioTrack
-              if (remoteAudioTrack) {
-                remoteAudioTrack.play()
-              }
+            if (mediaType === "audio" && user.audioTrack) {
+              user.audioTrack.play()
+              setAgoraRemoteUsers(prev => prev.map(u =>
+                u.uid === user.uid ? { ...u, audioTrack: user.audioTrack } : u
+              ))
             }
           } catch (error) {
             console.error("Failed to handle remote user:", error)
@@ -438,45 +673,34 @@ export function StudentGroupSession() {
         client.on("user-unpublished", (user: any, mediaType: any) => {
           console.log("Remote user unpublished:", user.uid, mediaType)
           if (mediaType === "video") {
-            const remoteVideoContainer = document.getElementById(`remote-video-${user.uid}`)
-            if (remoteVideoContainer) {
-              remoteVideoContainer.remove()
-            }
+            // Clear screen share if it was from this user
+            setRemoteScreenShareUid(prev => {
+              if (prev === user.uid) {
+                setRemoteScreenShareTrack(null)
+                return null
+              }
+              return prev
+            })
           }
+          // Keep tile — clear only the track, user is still in channel
+          setAgoraRemoteUsers(prev => prev.map(u => u.uid === user.uid ? {
+            ...u,
+            videoTrack: mediaType === "video" ? undefined : u.videoTrack,
+            audioTrack: mediaType === "audio" ? undefined : u.audioTrack,
+          } : u))
         })
         
-        // Handle existing users in channel (users who joined before us)
+        // Handle existing users already in channel at join time
         const existingUsers = client.remoteUsers || []
-        if (existingUsers.length > 0) {
-          console.log(`👥 Found ${existingUsers.length} existing users in channel`)
-          for (const remoteUser of existingUsers) {
-            try {
-              if (remoteUser.hasVideo) {
-                await client.subscribe(remoteUser, "video")
-                const remoteVideoTrack = remoteUser.videoTrack
-                if (remoteVideoTrack) {
-                  const remoteVideoContainer = document.createElement("div")
-                  remoteVideoContainer.id = `remote-video-${remoteUser.uid}`
-                  remoteVideoContainer.style.width = "100%"
-                  remoteVideoContainer.style.height = "100%"
-                  
-                  const videoGrid = document.querySelector('.grid')
-                  if (videoGrid) {
-                    videoGrid.appendChild(remoteVideoContainer)
-                    remoteVideoTrack.play(remoteVideoContainer)
-                  }
-                }
-              }
-              if (remoteUser.hasAudio) {
-                await client.subscribe(remoteUser, "audio")
-                const remoteAudioTrack = remoteUser.audioTrack
-                if (remoteAudioTrack) {
-                  remoteAudioTrack.play()
-                }
-              }
-            } catch (error) {
-              console.error("Failed to subscribe to existing user:", error)
+        for (const remoteUser of existingUsers) {
+          setAgoraRemoteUsers(prev => prev.find(u => u.uid === remoteUser.uid) ? prev : [...prev, { uid: remoteUser.uid }])
+          try {
+            if (remoteUser.hasAudio) {
+              await client.subscribe(remoteUser, "audio")
+              if (remoteUser.audioTrack) remoteUser.audioTrack.play()
             }
+          } catch (error) {
+            console.error("Failed to subscribe to existing user:", error)
           }
         }
 
@@ -490,50 +714,14 @@ export function StudentGroupSession() {
       }
     }
 
-    const timer = setTimeout(initAgora, 1000)
+    const timer = setTimeout(initAgora, 500)
     
     return () => {
       clearTimeout(timer)
-      const cleanupAgora = async () => {
-        try {
-          // Use refs for cleanup to avoid stale closures
-          if (localAudioTrackRef.current) {
-            localAudioTrackRef.current.close()
-            localAudioTrackRef.current = null
-            setLocalAudioTrack(null)
-          }
-          if (localVideoTrackRef.current) {
-            localVideoTrackRef.current.close()
-            localVideoTrackRef.current = null
-            setLocalVideoTrack(null)
-            setLocalVideoStream(null)
-          }
-          if (agoraClientRef.current) {
-            try {
-              // Only leave if we actually joined
-              if (agoraClientRef.current.connectionState !== 'DISCONNECTED') {
-                await agoraClientRef.current.leave()
-              }
-            } catch (leaveError) {
-              console.warn("Error leaving channel:", leaveError)
-            }
-            agoraClientRef.current = null
-            setAgoraClient(null)
-            console.log("✅ Agora client left channel")
-          }
-          // Reset guard refs
-          initStartedRef.current = false
-          joiningRef.current = false
-          joinedRef.current = false
-          setIsAgoraInitialized(false)
-          setIsAgoraInitializing(false)
-        } catch (error) {
-          console.error("Error during Agora cleanup:", error)
-        }
-      }
-      cleanupAgora()
+      // Don't cleanup Agora on dependency changes - only on true unmount/session change
+      // This prevents losing connection during hard refresh while auth loads
     }
-  }, [sessionId, user?.id, isAgoraInitialized, isAgoraInitializing])
+  }, [sessionId, user?.id, isAgoraInitialized, isAgoraInitializing, isAuthenticated])
 
   // Handle participant management
   const handleMuteToggle = async () => {
@@ -550,7 +738,7 @@ export function StudentGroupSession() {
         setLocalAudioTrack(audioTrack)
         if (agoraClientRef.current.connectionState === 'CONNECTED') {
           await agoraClientRef.current.publish([audioTrack])
-          console.log("✅ Student microphone track published")
+          console.log(" Student microphone track published")
         }
         setIsMicOn(true)
       } else if (localAudioTrackRef.current) {
@@ -589,7 +777,7 @@ export function StudentGroupSession() {
         
         if (agoraClientRef.current.connectionState === 'CONNECTED') {
           await agoraClientRef.current.publish([videoTrack])
-          console.log("✅ Student video track published")
+          console.log(" Student video track published")
         }
         setIsVideoOn(true)
       } else if (localVideoTrackRef.current) {
@@ -607,175 +795,499 @@ export function StudentGroupSession() {
     }
   }
 
-  const handleHandRaise = async () => {
-    try {
-      const newHandRaiseState = !isHandRaised
-      setIsHandRaised(newHandRaiseState)
-      // Update hand raise status via API
-      if (sessionId) {
-        await apiClient.put(`/live-sessions/${sessionId}/hand-raise`, {
-          raised: newHandRaiseState
-        })
+  const handleHandRaise = () => {
+    const newHandRaiseState = !isHandRaised
+    setIsHandRaised(newHandRaiseState)
+    // Notify other participants via socket
+    if (sessionId) {
+      socketService.joinRoom(`live-session:${sessionId}`) // ensure in room
+      // emit hand raise state via socket if connected
+      if (socketService.getConnectionStatus()) {
+        const socket = (socketService as any).socket
+        if (socket) {
+          socket.emit('live-session:hand-raise', {
+            sessionId,
+            userId: user?.id,
+            raised: newHandRaiseState
+          })
+        }
       }
-    } catch (error) {
-      console.error("Failed to update hand raise:", error)
     }
   }
 
-  const handleLeaveSession = async () => {
-    try {
-      // Call the backend to unregister from session
-      if (sessionId && user?.id) {
-        console.log("🚪 Leaving session...")
-        await apiClient.post(`/live-sessions/${sessionId}/leave`)
-        console.log("✅ Successfully left session")
-      }
-    } catch (error) {
-      console.error("❌ Failed to leave session:", error)
+  const handleLeaveSession = () => {
+    // Just disconnect locally - no backend /leave call for live sessions
+    // The /leave endpoint is only for unregistering from scheduled sessions before they start
+    if (sessionId) {
+      socketService.leaveRoom(`live-session:${sessionId}`)
+    }
+    if (agoraClientRef.current) {
+      agoraClientRef.current.leave().catch(() => {})
     }
 
-    // Fallback to home page
-    window.location.href = "/"
+    // Show "You left" overlay instead of redirecting
+    setCallState('left')
+    setCallStateReason('You left the call')
+  }
+
+  const handleRejoin = async () => {
+    // Simply reset call state - user is still registered, just rejoin the call
+    setCallState('in-call')
+    
+    // Re-join socket room
+    if (sessionId) {
+      socketService.joinRoom(`live-session:${sessionId}`)
+    }
+  }
+
+  const handleGoToLiveSessions = () => {
+    router.push('/live')
+  }
+
+  const displayName = user ? `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || 'You' : 'You'
+  const localProfilePicture = (user as any)?.profilePicture || (user as any)?.profileImage || undefined
+
+  // Compute own Agora UID to exclude self from remote list
+  const myAgoraUid = useMemo(() => {
+    if (!user?.id) return 0
+    let h = 0
+    for (let i = 0; i < user.id.length; i++) {
+      h = ((h << 5) - h) + user.id.charCodeAt(i)
+      h = h & h
+    }
+    return (Math.abs(h) % 2147483646) + 1
+  }, [user?.id])
+
+  // Build set of UIDs already represented in DB participants list
+  const participantUidSet = useMemo(() => {
+    const set = new Set<number>()
+    participants.forEach(p => {
+      let h = 0
+      for (let i = 0; i < p.id.length; i++) {
+        h = ((h << 5) - h) + p.id.charCodeAt(i)
+        h = h & h
+      }
+      set.add((Math.abs(h) % 2147483646) + 1)
+    })
+    return set
+  }, [participants])
+
+  // Build a map: hashed numeric UID -> participant info (same pattern as admin section)
+  const uidToParticipant = useMemo(() => {
+    const map = new Map<number, { name: string; profilePicture?: string }>()
+    participants.forEach(p => {
+      let h = 0
+      for (let i = 0; i < p.id.length; i++) {
+        h = ((h << 5) - h) + p.id.charCodeAt(i)
+        h = h & h
+      }
+      const uid = (Math.abs(h) % 2147483646) + 1
+      map.set(uid, { name: p.name, profilePicture: p.profilePicture })
+    })
+    
+    // Also add session creator (admin/instructor) so their info shows when they join via Agora
+    if (session?.createdBy?.id) {
+      let h = 0
+      for (let i = 0; i < session.createdBy.id.length; i++) {
+        h = ((h << 5) - h) + session.createdBy.id.charCodeAt(i)
+        h = h & h
+      }
+      const creatorUid = (Math.abs(h) % 2147483646) + 1
+      const creatorName = `${session.createdBy.firstName || ''} ${session.createdBy.lastName || ''}`.trim() || 'Instructor'
+      map.set(creatorUid, { 
+        name: creatorName, 
+        profilePicture: session.createdBy.profileImage || session.createdBy.profilePicture 
+      })
+    }
+    
+    return map
+  }, [participants, session?.createdBy])
+
+  // Only show participants who have actually joined the Agora call
+  const mergedParticipants = useMemo(() => {
+    // Filter participants to only include those who are actually in the Agora call
+    const actualParticipants = participants.filter(p => {
+      // Check if this participant has a corresponding Agora user
+      return agoraRemoteUsers.some(u => {
+        let h = 0
+        for (let i = 0; i < p.id.length; i++) {
+          h = ((h << 5) - h) + p.id.charCodeAt(i)
+          h = h & h
+        }
+        const participantUid = (Math.abs(h) % 2147483646) + 1
+        return participantUid === u.uid
+      })
+    })
+    
+    // Add Agora-only users who are actually in the call but not in DB participants
+    // This catches admin/instructor users who joined via Agora directly
+    const agoraOnly = agoraRemoteUsers
+      .filter(u => {
+        // Exclude current user
+        if (u.uid === myAgoraUid) return false
+        
+        // Check if this Agora user is already in the actual participants list
+        const alreadyInParticipants = actualParticipants.some(p => {
+          let h = 0
+          for (let i = 0; i < p.id.length; i++) {
+            h = ((h << 5) - h) + p.id.charCodeAt(i)
+            h = h & h
+          }
+          const participantUid = (Math.abs(h) % 2147483646) + 1
+          return participantUid === u.uid
+        })
+        
+        return !alreadyInParticipants
+      })
+      .map(u => {
+        // Try to get user info from uidToParticipant mapping
+        const userInfo = uidToParticipant.get(u.uid)
+        return {
+          id: `agora-${u.uid}`,
+          name: userInfo?.name || `User ${u.uid}`,
+          isMuted: false, // Don't assume muted - we don't know actual mute state from Agora
+          isVideoOn: !!u.videoTrack,
+          isPresenting: false,
+          hasHandRaised: false,
+          profilePicture: userInfo?.profilePicture,
+          videoTrack: u.videoTrack,
+          role: 'ADMIN' as const, // Agora-only users are typically hosts/admins
+        }
+      })
+    
+    return [...actualParticipants, ...agoraOnly]
+  }, [participants, agoraRemoteUsers, myAgoraUid, uidToParticipant])
+
+  if (sessionFull) {
+    return (
+      <div className="h-screen w-screen bg-[#202124] flex items-center justify-center">
+        <div className="text-center max-w-sm px-6">
+          <div className="mb-6 flex justify-center">
+            <div className="w-20 h-20 rounded-full bg-[#ea4335]/20 flex items-center justify-center">
+              <Users className="w-10 h-10 text-[#ea4335]" />
+            </div>
+          </div>
+          <h2 className="text-white text-2xl font-semibold mb-3">Session complète</h2>
+          <p className="text-white/60 text-sm mb-2">
+            Cette session a atteint sa capacité maximale de <span className="text-white font-medium">{session?.maxParticipants} participants</span>.
+          </p>
+          <p className="text-white/40 text-xs mb-8">
+            Vous ne pouvez pas rejoindre cette session pour le moment. Veuillez contacter l'instructeur ou revenir plus tard.
+          </p>
+          <button
+            onClick={handleGoToLiveSessions}
+            className="inline-flex items-center gap-2 px-6 py-3 bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white rounded-full font-medium transition-colors text-sm"
+          >
+            Retour aux sessions
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[hsl(var(--background))] overflow-hidden">
-      <SessionHeader 
-        title={session?.title || "Live Session"}
-        instructor={session?.instructor || "Instructor"}
-        participantCount={session?.participantCount || 0}
-        isRecording={session?.isRecording || false}
-        sessionStatus={session?.status || "LIVE"}
-        startTime={session?.startTime}
-        currentUserRole="STUDENT"
-      />
+    <div className="h-screen w-screen bg-[#202124] overflow-hidden relative flex flex-col">
 
-      <div className="flex-1 flex overflow-hidden">
-        <div className="flex-1 flex flex-col">
-          <VideoGrid 
-            role="student" 
-            participants={participants}
-            localVideoStream={localVideoStream}
-            isVideoOn={isVideoOn}
-            hasCamera={hasCamera}
-            cameraError={cameraError}
-          />
+      {/* Minimal top bar */}
+      <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/60 to-transparent pointer-events-none">
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="text-white font-medium text-sm">{session?.title || 'Live Session'}</span>
+          {session?.instructor && (
+            <span className="text-white/50 text-xs hidden sm:inline">· {session.instructor}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 pointer-events-auto">
+          {session?.isRecording && (
+            <span className="flex items-center gap-1.5 text-xs text-red-400 bg-black/40 rounded-full px-2.5 py-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+              REC
+            </span>
+          )}
+          <span className="text-xs text-white/60 bg-black/40 rounded-full px-2.5 py-1">
+            {mergedParticipants.length + 1} in call
+          </span>
+        </div>
+      </div>
 
-          {/* Professional Control Bar */}
-          <div className="bg-[hsl(var(--background))]/80 backdrop-blur-lg border-t border-white/10 p-6">
-            <div className="max-w-6xl mx-auto flex items-center justify-between gap-6">
-              {/* Left Controls - Audio/Video */}
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <Button
-                    variant={isMicOn ? "default" : "destructive"}
-                    size="lg"
-                    className={`rounded-full w-14 h-14 p-0 transition-all duration-300 hover:scale-110 hover:shadow-lg ${
-                      isMicOn 
-                        ? "bg-green-600 hover:bg-green-700 shadow-green-500/25" 
-                        : "bg-red-600 hover:bg-red-700 shadow-red-500/25"
-                    } shadow-lg`}
-                    onClick={handleMuteToggle}
-                  >
-                    {isMicOn ? <Mic className="w-6 h-6" /> : <MicOff className="w-6 h-6" />}
-                  </Button>
-                  {hasMicrophone === false && (
-                    <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
-                      <span className="text-xs">!</span>
-                    </div>
-                  )}
-                </div>
+      {/* Video grid — fills entire screen */}
+      <div className="flex-1 min-h-0">
+        <VideoGrid
+          role="student"
+          participants={mergedParticipants}
+          localVideoStream={localVideoStream}
+          isVideoOn={isVideoOn}
+          hasCamera={hasCamera}
+          cameraError={cameraError}
+          localUserName={displayName}
+          localProfilePicture={localProfilePicture}
+          screenShareTrack={null}
+          isScreenSharing={false}
+        />
+      </div>
 
-                <div className="relative">
-                  <Button
-                    variant={isVideoOn ? "default" : "destructive"}
-                    size="lg"
-                    className={`rounded-full w-14 h-14 p-0 transition-all duration-300 hover:scale-110 hover:shadow-lg ${
-                      isVideoOn 
-                        ? "bg-green-600 hover:bg-green-700 shadow-green-500/25" 
-                        : "bg-red-600 hover:bg-red-700 shadow-red-500/25"
-                    } shadow-lg`}
-                    onClick={handleVideoToggle}
-                  >
-                    {isVideoOn ? <Video className="w-6 h-6" /> : <VideoOff className="w-6 h-6" />}
-                  </Button>
-                  {hasCamera === false && (
-                    <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center">
-                      <span className="text-xs">!</span>
-                    </div>
-                  )}
+      {/* Floating side panels — positioned absolute so they overlay the video */}
+      {isChatOpen && (
+        <div className="absolute top-20 right-0 bottom-[88px] w-[400px] z-30 p-3">
+          <div className="w-full h-full rounded-2xl overflow-hidden shadow-2xl">
+            <ChatPanel
+              onClose={() => setIsChatOpen(false)}
+              messages={chatMessages}
+              currentUserId={user?.id}
+              onSendMessage={handleSendMessage}
+              isConnected={isConnected}
+            />
+          </div>
+        </div>
+      )}
+
+      {isPeopleOpen && (
+        <div className="absolute top-20 right-0 bottom-[88px] w-[400px] z-30 p-3">
+          <div className="w-full h-full rounded-2xl bg-[#2d2d2d] flex flex-col shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+              <span className="text-white font-semibold text-sm">People ({mergedParticipants.length + 1})</span>
+              <button onClick={() => setIsPeopleOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-1">
+              {/* Self entry */}
+              <div className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5">
+                {localProfilePicture ? (
+                  <img src={localProfilePicture} alt={displayName} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
+                ) : (
+                  <div className="w-9 h-9 rounded-full bg-[#1a73e8] flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
+                    {displayName.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0">
+                  <span className="text-white text-sm font-medium block truncate">{displayName}</span>
+                  <span className="text-[10px] text-white/40">You</span>
                 </div>
               </div>
-
-              {/* Center Controls */}
-              <div className="flex items-center gap-3">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className="rounded-full w-14 h-14 p-0 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm transition-all duration-300 hover:scale-110"
-                >
-                  <MonitorUp className="w-6 h-6" />
-                </Button>
-
-                <Button
-                  variant={isHandRaised ? "default" : "secondary"}
-                  size="lg"
-                  className={`rounded-full w-14 h-14 p-0 transition-all duration-300 hover:scale-110 ${
-                    isHandRaised 
-                      ? "bg-yellow-600 hover:bg-yellow-700 shadow-yellow-500/25 shadow-lg" 
-                      : "bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm"
-                  }`}
-                  onClick={handleHandRaise}
-                >
-                  <Hand className="w-6 h-6" />
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className="rounded-full w-14 h-14 p-0 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm transition-all duration-300 hover:scale-110 relative"
-                  onClick={() => setIsChatOpen(!isChatOpen)}
-                >
-                  <MessageSquare className="w-6 h-6" />
-                  {unreadMessages > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold">
-                      {unreadMessages}
-                    </span>
-                  )}
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className="rounded-full w-14 h-14 p-0 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm transition-all duration-300 hover:scale-110"
-                >
-                  <Users className="w-6 h-6" />
-                </Button>
-              </div>
-
-              {/* Right Controls - End Call */}
-              <Button 
-                variant="destructive" 
-                size="lg" 
-                className="rounded-full w-14 h-14 p-0 bg-red-600 hover:bg-red-700 shadow-red-500/25 shadow-lg transition-all duration-300 hover:scale-110"
-                onClick={handleLeaveSession}
-              >
-                <PhoneOff className="w-6 h-6" />
-              </Button>
+              {/* All other participants */}
+              {mergedParticipants.map((p) => {
+                const isHost = p.role === 'ADMIN' || p.role === 'SENIOR_MANAGER' || p.role === 'JUNIOR_MANAGER'
+                const roleLabel = p.role === 'ADMIN' ? 'Admin' : p.role === 'SENIOR_MANAGER' || p.role === 'JUNIOR_MANAGER' ? 'Instructor' : 'Student'
+                const avatarColor = isHost ? 'bg-[#1a73e8]' : 'bg-[#0f9d58]'
+                return (
+                  <div key={p.id} className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-white/5">
+                    {p.profilePicture ? (
+                      <img src={p.profilePicture} alt={p.name} className="w-9 h-9 rounded-full object-cover flex-shrink-0" />
+                    ) : (
+                      <div className={`w-9 h-9 rounded-full ${avatarColor} flex items-center justify-center text-white text-xs font-semibold flex-shrink-0`}>
+                        {p.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <span className="text-white text-sm font-medium block truncate">{p.name}</span>
+                      <span className="text-[10px] text-white/40">{roleLabel}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {p.isMuted && <MicOff className="w-3.5 h-3.5 text-white/40" />}
+                      {p.hasHandRaised && <span className="text-xs">&#9995;</span>}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>
+      )}
 
-        {isChatOpen && (
-          <ChatPanel 
-            onClose={() => setIsChatOpen(false)} 
-            messages={chatMessages}
-            currentUserId={user?.id}
-            onSendMessage={handleSendMessage}
-            isConnected={isConnected}
-          />
-        )}
+      {/* Screen Share panel — separate toggleable panel like admin */}
+      {isScreenShareOpen && (remoteScreenShareTrack || isRemoteScreenSharing) && (
+        <div className="absolute top-20 right-0 bottom-[88px] w-[600px] z-30 p-3">
+          <div className="w-full h-full rounded-2xl bg-[#111] flex flex-col shadow-2xl overflow-hidden border border-white/10">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
+              <span className="text-white font-semibold text-sm">Screen Share</span>
+              <button onClick={() => setIsScreenShareOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-hidden p-2">
+              <video
+                ref={(ref) => {
+                  if (ref && remoteScreenShareTrack) {
+                    remoteScreenShareTrack.play(ref)
+                  }
+                }}
+                className="w-full h-full object-contain rounded-lg"
+                autoPlay
+                playsInline
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom control bar — Google Meet pill style */}
+      <div className="absolute bottom-0 inset-x-0 z-20 flex items-center justify-center px-4 py-4 bg-gradient-to-t from-black/70 to-transparent">
+        <div className="flex items-center gap-2">
+
+          {/* Mic */}
+          <button
+            onClick={handleMuteToggle}
+            title={isMicOn ? 'Mute' : 'Unmute'}
+            className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-all duration-150 shadow-lg ${
+              isMicOn
+                ? 'bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white'
+                : 'bg-[#ea4335] hover:bg-[#d93025] text-white'
+            }`}
+          >
+            {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
+            {hasMicrophone === false && (
+              <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-yellow-400 rounded-full text-black text-[8px] flex items-center justify-center font-bold">!</span>
+            )}
+          </button>
+
+          {/* Camera */}
+          <button
+            onClick={handleVideoToggle}
+            title={isVideoOn ? 'Stop video' : 'Start video'}
+            className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-all duration-150 shadow-lg ${
+              isVideoOn
+                ? 'bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white'
+                : 'bg-[#ea4335] hover:bg-[#d93025] text-white'
+            }`}
+          >
+            {isVideoOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
+            {hasCamera === false && (
+              <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-yellow-400 rounded-full text-black text-[8px] flex items-center justify-center font-bold">!</span>
+            )}
+          </button>
+
+          {/* Raise hand */}
+          <button
+            onClick={handleHandRaise}
+            title={isHandRaised ? 'Lower hand' : 'Raise hand'}
+            className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-150 shadow-lg ${
+              isHandRaised
+                ? 'bg-[#ffa500] hover:bg-[#e69400] text-white'
+                : 'bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white'
+            }`}
+          >
+            <Hand className="w-5 h-5" />
+          </button>
+
+          {/* Chat */}
+          <button
+            onClick={() => { setIsChatOpen(!isChatOpen); setIsPeopleOpen(false); setIsScreenShareOpen(false) }}
+            title="Chat"
+            className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-all duration-150 shadow-lg ${
+              isChatOpen
+                ? 'bg-white/20 text-white'
+                : 'bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white'
+            }`}
+          >
+            <MessageSquare className="w-5 h-5" />
+            {unreadMessages > 0 && (
+              <span className="absolute top-1 right-1 w-4 h-4 bg-[#ea4335] text-white text-[9px] rounded-full flex items-center justify-center font-bold">
+                {unreadMessages}
+              </span>
+            )}
+          </button>
+
+          {/* People */}
+          <button
+            onClick={() => { setIsPeopleOpen(!isPeopleOpen); setIsChatOpen(false); setIsScreenShareOpen(false) }}
+            title="People"
+            className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-150 shadow-lg ${
+              isPeopleOpen
+                ? 'bg-white/20 text-white'
+                : 'bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white'
+            }`}
+          >
+            <Users className="w-5 h-5" />
+          </button>
+
+          {/* Screen Share - only shows when someone is sharing */}
+          {(remoteScreenShareTrack || isRemoteScreenSharing) && (
+            <button
+              onClick={() => { setIsScreenShareOpen(!isScreenShareOpen); setIsChatOpen(false); setIsPeopleOpen(false) }}
+              title="View Screen Share"
+              className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-150 shadow-lg ${
+                isScreenShareOpen
+                  ? 'bg-[#1a73e8] hover:bg-[#1557b0] text-white'
+                  : 'bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white'
+              }`}
+            >
+              <MonitorUp className="w-5 h-5" />
+            </button>
+          )}
+
+          {/* Divider */}
+          <div className="w-px h-8 bg-white/20 mx-1" />
+
+          {/* Leave */}
+          <button
+            onClick={handleLeaveSession}
+            title="Leave call"
+            className="w-14 h-14 rounded-full bg-[#ea4335] hover:bg-[#d93025] text-white flex items-center justify-center transition-all duration-150 shadow-lg"
+          >
+            <PhoneOff className="w-5 h-5" />
+          </button>
+
+        </div>
       </div>
+
+      {/* Call State Overlay - shown when left, ended, or kicked */}
+      {callState !== 'in-call' && (
+        <div className="absolute inset-0 z-50 bg-black/90 flex items-center justify-center">
+          <div className="text-center max-w-md px-6">
+            {/* Icon */}
+            <div className="mb-6 flex justify-center">
+              {callState === 'left' && (
+                <div className="w-20 h-20 rounded-full bg-[#3c3c3c] flex items-center justify-center">
+                  <LogIn className="w-10 h-10 text-white" />
+                </div>
+              )}
+              {callState === 'ended' && (
+                <div className="w-20 h-20 rounded-full bg-[#1a73e8] flex items-center justify-center">
+                  <XCircle className="w-10 h-10 text-white" />
+                </div>
+              )}
+              {callState === 'kicked' && (
+                <div className="w-20 h-20 rounded-full bg-[#ea4335] flex items-center justify-center">
+                  <AlertCircle className="w-10 h-10 text-white" />
+                </div>
+              )}
+            </div>
+
+            {/* Title */}
+            <h2 className="text-white text-2xl font-semibold mb-2">
+              {callState === 'left' && 'You left the call'}
+              {callState === 'ended' && 'The call has ended'}
+              {callState === 'kicked' && 'You were removed'}
+            </h2>
+
+            {/* Reason */}
+            {callStateReason && (
+              <p className="text-white/60 text-sm mb-8">{callStateReason}</p>
+            )}
+
+            {/* Buttons */}
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              {callState === 'left' && (
+                <button
+                  onClick={handleRejoin}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#1a73e8] hover:bg-[#1557b0] text-white rounded-full font-medium transition-colors"
+                >
+                  <LogIn className="w-5 h-5" />
+                  Rejoin
+                </button>
+              )}
+              
+              <button
+                onClick={handleGoToLiveSessions}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#3c3c3c] hover:bg-[#4a4a4a] text-white rounded-full font-medium transition-colors"
+              >
+                Return to Live Sessions
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

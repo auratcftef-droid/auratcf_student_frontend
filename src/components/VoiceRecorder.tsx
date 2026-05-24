@@ -144,7 +144,7 @@ export default function VoiceRecorder({ onSendVoiceMessage, disabled = false }: 
   return (
     <button
       onClick={handleStartRecording}
-      className="p-3 rounded-full bg-blue-500 hover:bg-blue-600 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      className="p-3 rounded-full bg-[#2ECC71] hover:bg-[#27ae60] text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
       disabled={disabled}
     >
       <Mic className="h-5 w-5" />

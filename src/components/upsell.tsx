@@ -2,9 +2,20 @@
 
 import { useLang } from "./language-provider"
 import { Button } from "@/components/ui/button"
+import { useAuth } from "@/contexts/AuthContext"
 
 export default function Upsell() {
   const { t } = useLang()
+  const { user, loading } = useAuth()
+
+  if (loading || !user) {
+    return null
+  }
+
+  if (user.subscriptionTier !== "FREE") {
+    return null
+  }
+
   return (
     <section id="pricing" aria-labelledby="upsell-title" className="py-10">
       <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-card overflow-hidden shadow-sm">

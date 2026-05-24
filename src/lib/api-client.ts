@@ -67,20 +67,34 @@ class ApiClient {
 
     // Load tokens from localStorage on initialization
     if (typeof window !== 'undefined') {
-      // Use consistent session key
-      const sessionStr = localStorage.getItem('tcf_tef_session')
-      if (sessionStr) {
-        try {
-          const sessionData = JSON.parse(sessionStr)
-          this.accessToken = sessionData.accessToken || sessionData.token
-          this.refreshToken = sessionData.refreshToken
-          console.log('🔑 Student session loaded from localStorage')
-        } catch (e) {
-          console.warn('⚠️ Failed to parse student session:', e)
+      // Try all known session keys in priority order (role-specific first, then generic)
+      const sessionKeys = [
+        'tcf_tef_student_session',
+        'tcf_tef_admin_session',
+        'tcf_tef_senior_manager_session',
+        'tcf_tef_junior_manager_session',
+        'tcf_tef_session',
+      ]
+      for (const key of sessionKeys) {
+        const sessionStr = localStorage.getItem(key)
+        if (sessionStr) {
+          try {
+            const sessionData = JSON.parse(sessionStr)
+            const at = sessionData.accessToken || sessionData.token
+            const rt = sessionData.refreshToken
+            if (at && rt) {
+              this.accessToken = at
+              this.refreshToken = rt
+              console.log('Token loaded from session key:', key)
+              break
+            }
+          } catch (e) {
+            console.warn('Failed to parse session key:', key, e)
+          }
         }
       }
 
-      // Fallback to basic keys if needed
+      // Final fallback to bare token keys
       if (!this.accessToken) {
         this.accessToken = localStorage.getItem('access_token') || localStorage.getItem('accessToken')
         this.refreshToken = localStorage.getItem('refresh_token') || localStorage.getItem('refreshToken')
@@ -155,44 +169,52 @@ class ApiClient {
             await this.refreshAccessToken()
 
             // Retry the original request with new token
-            console.log(' Retrying original request...')
+            console.log('Retrying original request...')
             return this.client(originalRequest)
-          } catch (refreshError) {
-            console.error(' Token refresh failed')
-            this.clearTokens()
+          } catch (refreshError: any) {
+            // TOKEN_REFRESH_SERVER_ERROR = transient 5xx/network — keep session, let request fail
+            if (refreshError?.message === 'TOKEN_REFRESH_SERVER_ERROR') {
+              console.log('Refresh skipped due to server error, keeping session alive')
+              return Promise.reject(error)
+            }
 
-            // Clear session storage
+            // TOKEN_INVALID = genuine auth failure — clear session and redirect to login
+            console.error('Token genuinely invalid, clearing session')
             if (typeof window !== 'undefined') {
-              localStorage.removeItem('user')
+              // Never interrupt an active live session — the session route handles auth separately
+              const isLiveSession = window.location.pathname.includes('/live-session') ||
+                window.location.pathname.includes('/session/')
+              if (isLiveSession) {
+                console.warn('Token invalid but on live session route — not redirecting')
+                return Promise.reject(refreshError)
+              }
+
+              // Clear all session keys across all roles
+              const sessionKeysToRemove = [
+                'user', 'access_token', 'refresh_token', 'accessToken', 'refreshToken',
+                'tcf_tef_session', 'tcf_tef_student_session', 'tcf_tef_admin_session',
+                'tcf_tef_senior_manager_session', 'tcf_tef_junior_manager_session',
+              ]
+              sessionKeysToRemove.forEach(k => localStorage.removeItem(k))
               sessionStorage.removeItem('session')
               document.cookie = 'auth=; Max-Age=0; path=/'
               document.cookie = 'role=; Max-Age=0; path=/'
+              document.cookie = 'user_id=; Max-Age=0; path=/'
 
-              // Get current user role to determine redirect
-              const storedUser = localStorage.getItem('user')
               let redirectUrl = '/connexion'
-
               try {
-                if (storedUser) {
-                  const userData = JSON.parse(storedUser)
-                  if (userData.role === 'ADMIN') {
-                    redirectUrl = '/admin/login'
-                  } else if (userData.role === 'SENIOR_MANAGER' || userData.role === 'JUNIOR_MANAGER') {
-                    redirectUrl = '/manager'
-                  }
+                const storedRaw = localStorage.getItem('user')
+                if (storedRaw) {
+                  const userData = JSON.parse(storedRaw)
+                  if (userData.role === 'ADMIN') redirectUrl = '/admin/login'
+                  else if (userData.role === 'SENIOR_MANAGER' || userData.role === 'JUNIOR_MANAGER') redirectUrl = '/manager'
                 }
-              } catch (e) {
-                // Use default redirect
-              }
+              } catch (e) {}
 
-              // Only redirect if not already on a login page
               if (!window.location.pathname.includes('/login') &&
                 !window.location.pathname.includes('/connexion') &&
                 !window.location.pathname.includes('/manager')) {
-                console.log(' Session expired, redirecting to:', redirectUrl)
-                setTimeout(() => {
-                  window.location.href = redirectUrl
-                }, 100)
+                setTimeout(() => { window.location.href = redirectUrl }, 100)
               }
             }
 
@@ -294,8 +316,37 @@ class ApiClient {
   }
 
   private async refreshAccessToken(): Promise<void> {
+    // If in-memory token is missing, try to recover it from localStorage before giving up
+    if (!this.refreshToken && typeof window !== 'undefined') {
+      const sessionKeys = [
+        'tcf_tef_student_session',
+        'tcf_tef_admin_session',
+        'tcf_tef_senior_manager_session',
+        'tcf_tef_junior_manager_session',
+        'tcf_tef_session',
+      ]
+      for (const key of sessionKeys) {
+        const sessionStr = localStorage.getItem(key)
+        if (sessionStr) {
+          try {
+            const sessionData = JSON.parse(sessionStr)
+            if (sessionData.refreshToken) {
+              this.refreshToken = sessionData.refreshToken
+              this.accessToken = sessionData.accessToken || this.accessToken
+              console.log('Recovered refresh token from localStorage key:', key)
+              break
+            }
+          } catch (e) { /* skip */ }
+        }
+      }
+      // Final bare key fallback
+      if (!this.refreshToken) {
+        this.refreshToken = localStorage.getItem('refresh_token') || localStorage.getItem('refreshToken')
+      }
+    }
+
     if (!this.refreshToken) {
-      throw new Error('No refresh token available')
+      throw new Error('TOKEN_INVALID')
     }
 
     try {
@@ -308,18 +359,29 @@ class ApiClient {
       const responseData = response.data as any
       if (responseData.success && responseData.data.tokens) {
         this.setTokens(responseData.data.tokens)
-        console.log(' Token refreshed successfully')
+        console.log('Token refreshed successfully')
       } else {
-        throw new Error(responseData.message || 'Failed to refresh token')
+        throw new Error('TOKEN_INVALID')
       }
     } catch (error: any) {
-      console.error(' Token refresh failed:', error?.message || 'unknown error')
+      const httpStatus = error?.response?.status
+      // 503 = backend infrastructure error (DB/Redis cold start) — NOT a token problem
+      // 5xx, no response, or network error = transient — keep session alive
+      const isNetworkOrServer = !httpStatus ||
+        error?.code === 'ECONNABORTED' ||
+        error?.code === 'ERR_NETWORK' ||
+        error?.code === 'NETWORK_ERROR' ||
+        (httpStatus >= 500 && httpStatus <= 599)
 
-      // Clear tokens on refresh failure but do NOT force redirect here.
-      // Let route guards handle navigation to avoid jarring redirects on refresh/tab switch.
+      if (isNetworkOrServer) {
+        console.log('Token refresh skipped: server/network error, keeping existing session')
+        throw new Error('TOKEN_REFRESH_SERVER_ERROR')
+      }
+
+      // Genuine 401 — refresh token is invalid or expired, must log out
+      console.error('Token refresh failed: token rejected by server')
       this.clearTokens()
-
-      throw new Error('Token refresh failed')
+      throw new Error('TOKEN_INVALID')
     }
   }
 

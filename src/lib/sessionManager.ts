@@ -612,14 +612,22 @@ export class SessionManager {
       document.addEventListener(event, handleActivity, true)
     })
 
-    // Monitor visibility change
+    // Track when page was hidden to avoid logout on quick tab switches
+    let hiddenSince: number | null = null
+
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        // Page is hidden, don't update activity
+        hiddenSince = Date.now()
         return
       }
-      
-      // Page is visible, check if session is still valid
+
+      // Page is visible again — only check inactivity if tab was hidden long enough
+      // Quick tab switches (< 5 min) should never trigger logout
+      const hiddenDuration = hiddenSince ? Date.now() - hiddenSince : 0
+      hiddenSince = null
+      const MIN_HIDDEN_TO_CHECK = 5 * 60 * 1000 // 5 minutes
+      if (hiddenDuration < MIN_HIDDEN_TO_CHECK) return
+
       if (this.isSessionInactive()) {
         this.handleSessionTimeout()
       }

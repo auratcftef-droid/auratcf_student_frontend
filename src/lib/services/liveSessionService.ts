@@ -9,8 +9,8 @@ export interface LiveSession {
   duration: number
   maxParticipants: number
   requiredTier: 'FREE' | 'ESSENTIAL' | 'PREMIUM' | 'PRO'
-  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
-  category: 'CONVERSATION' | 'GRAMMAR' | 'TCF_PREP' | 'TEF_PREP' | 'WORKSHOP'
+  level?: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | null
+  category?: 'GRAMMAR' | 'LISTENING' | 'READING' | 'VOCABULARY' | 'WRITING' | 'ORAL' | 'TCF_TEF' | null
   status: 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED'
   image?: string
   tags: string[]
@@ -39,8 +39,8 @@ export interface CreateLiveSessionRequest {
   duration: number
   maxParticipants: number
   requiredTier: 'FREE' | 'ESSENTIAL' | 'PREMIUM' | 'PRO'
-  level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
-  category: 'CONVERSATION' | 'GRAMMAR' | 'TCF_PREP' | 'TEF_PREP' | 'WORKSHOP'
+  level?: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' | null
+  category?: 'GRAMMAR' | 'LISTENING' | 'READING' | 'VOCABULARY' | 'WRITING' | 'ORAL' | 'TCF_TEF' | null
   tags: string[]
   image?: string
   notifyFollowers?: boolean

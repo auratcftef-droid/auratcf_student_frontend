@@ -21,8 +21,9 @@ class SocketService {
 
     this.user = user;
 
-    // Initialize Socket.IO connection
-    this.socket = io(process.env.NEXT_PUBLIC_API_URL || getSocketUrl(), {
+    // Initialize Socket.IO connection — use origin only (no /api path), Socket.IO connects to root namespace
+    const socketUrl = getSocketUrl()
+    this.socket = io(socketUrl, {
           auth: {
         userId: user.id,
         userRole: user.role,
@@ -116,6 +117,26 @@ class SocketService {
       console.log('🚪 Left room:', data);
       this.handleRoomLeft(data);
     });
+
+    // Live session events
+    this.socket.on('live-session:ended', (data) => {
+      console.log('📹 Live session ended:', data);
+      this.handleLiveSessionEnded(data);
+    });
+
+    this.socket.on('live-session:kicked', (data) => {
+      console.log('🚫 Kicked from live session:', data);
+      this.handleLiveSessionKicked(data);
+    });
+
+    this.socket.on('live-session:participant-left', (data) => {
+      console.log('👤 Participant left live session:', data);
+      this.handleLiveSessionParticipantLeft(data);
+    });
+
+    this.socket.on('live-session:hand-raise', (data) => {
+      window.dispatchEvent(new CustomEvent('live-session:hand-raise', { detail: data }));
+    });
   }
 
   private handleReconnect() {
@@ -180,6 +201,22 @@ class SocketService {
 
   private handleRoomLeft(data: any) {
     window.dispatchEvent(new CustomEvent('room:left', { detail: data }));
+  }
+
+  private handleLiveSessionEnded(data: any) {
+    window.dispatchEvent(new CustomEvent('live-session:ended', { detail: data }));
+  }
+
+  private handleLiveSessionKicked(data: any) {
+    window.dispatchEvent(new CustomEvent('live-session:kicked', { detail: data }));
+  }
+
+  private handleLiveSessionParticipantLeft(data: any) {
+    window.dispatchEvent(new CustomEvent('live-session:participant-left', { detail: data }));
+  }
+
+  private handleLiveSessionHandRaise(data: any) {
+    window.dispatchEvent(new CustomEvent('live-session:hand-raise', { detail: data }));
   }
 
   // Public methods

@@ -113,6 +113,7 @@ export default function TakeTestPage() {
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [showConfirmEnd, setShowConfirmEnd] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [submitSuccess, setSubmitSuccess] = useState(false)
   const [timeLeft, setTimeLeft] = useState<number | null>(null)
   const [testStarted, setTestStarted] = useState(false)
   const [timeWarning, setTimeWarning] = useState(false)
@@ -267,17 +268,23 @@ export default function TakeTestPage() {
         })
       )
 
-      const attemptId = localStorage.getItem(`test-attempt-${testId}`)
-      if (attemptId) {
-        await apiClient
-          .put(`/tests/${testId}/draft`, {
-            attemptId,
-            answers,
-          })
-          .catch(() => {
-            // ignore backend draft errors
-          })
-      }
+      // Backend draft save disabled - endpoint doesn't exist
+      // Drafts are already saved to localStorage which is sufficient
+      // const attemptId = localStorage.getItem(`test-attempt-${testId}`)
+      // if (attemptId) {
+      //   await apiClient
+      //     .put(`/tests/${testId}/draft`, {
+      //       attemptId,
+      //       answers,
+      //     })
+      //     .catch((error: any) => {
+      //       // Silently ignore 404 and other backend draft errors
+      //       // Drafts are already saved to localStorage
+      //       if (error?.response?.status !== 404) {
+      //         console.warn('Draft save failed (non-critical):', error)
+      //       }
+      //     })
+      // }
 
       setLastSaved(new Date())
     } catch (error) {
@@ -361,13 +368,13 @@ export default function TakeTestPage() {
       }
     }
 
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    window.addEventListener('keydown', handleKeyDown)
+    // window.addEventListener('beforeunload', handleBeforeUnload)
+    // window.addEventListener('keydown', handleKeyDown)
 
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
+    // return () => {
+    //   window.removeEventListener('beforeunload', handleBeforeUnload)
+    //   window.removeEventListener('keydown', handleKeyDown)
+    // }
   }, [testStarted, testId, testStartTime, timeLeft, answers, annotations, currentQuestionIndex, attemptId])
 
   // Restauration du test après rafraîchissement (si autorisé)
@@ -561,6 +568,7 @@ export default function TakeTestPage() {
         attemptId: finalAttemptId,
         answers: answersToSubmit,
         answersCount: answersToSubmit.length,
+        answersDetails: answersToSubmit.map(a => ({ questionId: a.questionId, answer: a.answer, answerType: typeof a.answer, answerLength: a.answer?.length || 0 })),
         timeSpent, // Temps total en secondes
         timeSpentFormatted: `${Math.floor(timeSpent / 60)}:${(timeSpent % 60).toString().padStart(2, '0')}`
       })
@@ -577,8 +585,14 @@ export default function TakeTestPage() {
         localStorage.removeItem(`test-state-${testId}`)
         localStorage.removeItem(`test-attempt-${testId}`)
         
+        // Show loading overlay before redirect
+        setSubmitSuccess(true)
         console.log("Test submitted successfully, redirecting to:", `/tests/results/${finalAttemptId}`)
-        router.push(`/tests/results/${finalAttemptId}`)
+        
+        // Small delay to show loading animation
+        setTimeout(() => {
+          router.push(`/tests/results/${finalAttemptId}`)
+        }, 1500)
       }
     } catch (error: any) {
       console.error("Error submitting test:", error)
@@ -591,6 +605,28 @@ export default function TakeTestPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  // Submission success loading overlay - shows 3-dot animation before redirect
+  // This must come BEFORE the loading check to take precedence
+  if (submitSuccess) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-emerald-50">
+        <div className="text-center">
+          <div className="flex flex-col items-center justify-center gap-6">
+            <div className="flex space-x-2">
+              <div className="w-4 h-4 bg-emerald-600 rounded-full animate-bounce [animation-delay:0ms]" />
+              <div className="w-4 h-4 bg-emerald-600 rounded-full animate-bounce [animation-delay:150ms]" />
+              <div className="w-4 h-4 bg-emerald-600 rounded-full animate-bounce [animation-delay:300ms]" />
+            </div>
+            <div className="space-y-2">
+              <p className="text-gray-800 font-semibold text-lg">{t("Correction en cours...", "Grading in progress...")}</p>
+              <p className="text-gray-600 text-sm">{t("Vos reponses sont en cours d'evaluation", "Your answers are being evaluated")}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   if (loading) {
@@ -830,7 +866,7 @@ export default function TakeTestPage() {
           <div className="flex h-[calc(100vh-120px)]">
             {/* Left pane (passage / media) */}
             <div className="flex-1 border-r border-gray-200 overflow-y-auto bg-white">
-              <div className="p-6 pl-24">
+              <div className="p-6">
                 {/* Test-level PDF for READING */}
                 {test.fileUrl && test.category === "READING" && (
                   <div className="mb-6">

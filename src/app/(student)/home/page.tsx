@@ -93,25 +93,31 @@ export default function StudentHomePage() {
     }
   }, [loading, isAuthenticated, isStudent, user, router, mounted])
 
-  // Show loading while checking authentication
-  if (!mounted || loading) {
+  // Show skeleton while checking authentication or redirecting
+  if (!mounted || loading || !isAuthenticated || !isStudent) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
+      <main className="font-sans bg-background min-h-screen">
+        <div className="container mx-auto px-4 md:px-8 py-8 space-y-8">
+          {/* Greeting skeleton */}
+          <div className="h-24 bg-muted/50 rounded-xl animate-pulse" />
+          {/* Dashboard cards skeleton */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="h-28 bg-muted/50 rounded-xl animate-pulse" />
+            ))}
+          </div>
+          {/* Activity section skeleton */}
+          <div className="h-52 bg-muted/50 rounded-xl animate-pulse" />
+          {/* Courses skeleton */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="h-52 bg-muted/50 rounded-xl animate-pulse" />
+            ))}
+          </div>
+          {/* Tests skeleton */}
+          <div className="h-40 bg-muted/50 rounded-xl animate-pulse" />
         </div>
-      </div>
-    )
-  }
-
-  // Show nothing while redirecting
-  if (!isAuthenticated || !isStudent) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin" />
-        </div>
-      </div>
+      </main>
     )
   }
 

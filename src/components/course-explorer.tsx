@@ -8,35 +8,14 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { useAuth } from "@/contexts/AuthContext"
-import { apiClient } from "@/lib/api-client"
 import { usePusher } from "@/hooks/usePusher"
-
-interface InProgressCourse {
-  id: string
-  title: string
-  description: string
-  category: string
-  level: string
-  thumbnail?: string
-  progress?: {
-    percentage: number
-    completedLessons: number
-    totalLessons: number
-  }
-  duration?: number
-  _count?: {
-    lessons_data?: number
-  }
-}
-
-const CACHE_KEY = "course_explorer_enrolled_v3"
-const CACHE_TTL = 60 * 60 * 1000
+import { HomePageDataService, type ContinueCourse } from "@/lib/services/homePageDataService"
 
 export default function CourseExplorer() {
   const { lang } = useLang()
   const { isAuthenticated, user, loading: authLoading } = useAuth()
   const { pusher, isConnected } = usePusher()
-  const [courses, setCourses] = useState<any[] | null>(null)
+  const [courses, setCourses] = useState<ContinueCourse[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const courseChannelRef = useRef<any>(null)
@@ -46,69 +25,40 @@ export default function CourseExplorer() {
 
   useEffect(() => () => { mountedRef.current = false }, [])
 
-  const readCache = (uid: string): any[] | null => {
-    try {
-      if (typeof window === "undefined") return null
-      const raw = localStorage.getItem(`${CACHE_KEY}_${uid}`)
-      if (!raw) return null
-      const parsed = JSON.parse(raw)
-      if (!parsed?.data || !parsed?.timestamp) return null
-      if (Date.now() - parsed.timestamp > CACHE_TTL) return null
-      return Array.isArray(parsed.data) && parsed.data.length > 0 ? parsed.data : null
-    } catch { return null }
+  const clearCache = (uid: string) => {
+    HomePageDataService.clearContinueCoursesCache(uid)
+    hasCachedDataRef.current = false
   }
 
-  const writeCache = (uid: string, data: any[]) => {
-    try {
-      if (typeof window === "undefined") return
-      localStorage.setItem(
-        `${CACHE_KEY}_${uid}`,
-        JSON.stringify({ data, timestamp: Date.now() })
-      )
-    } catch { /* ignore quota errors */ }
-  }
-
-  const extractCourses = (apiResponse: any): any[] => {
-    if (!apiResponse) return []
-    if (Array.isArray(apiResponse.data)) return apiResponse.data
-    if (Array.isArray(apiResponse?.data?.courses)) return apiResponse.data.courses
-    if (Array.isArray(apiResponse?.courses)) return apiResponse.courses
-    return []
-  }
-
-  const fetchCourses = async () => {
+  const fetchCourses = async (forceRefresh = false) => {
     if (inFlightRef.current) return
     if (!user?.id) return
     inFlightRef.current = true
     const uid = user.id
+
     try {
-      const apiResponse = await apiClient.get('/courses/enrolled?limit=8', { timeout: 15000 })
+      const result = await HomePageDataService.fetchContinueCourses(uid, forceRefresh)
       if (!mountedRef.current) return
-      if (apiResponse.success) {
-        const list = extractCourses(apiResponse)
-        // Stale-while-revalidate: only replace cached data if API returns results,
-        // OR if we never had cached data to begin with (first load).
-        if (list.length > 0) {
-          setCourses(list)
-          writeCache(uid, list)
-          if (mountedRef.current) setFetchError(false)
-        } else if (!hasCachedDataRef.current) {
-          setCourses([])
-          if (mountedRef.current) setFetchError(false)
-        }
-      } else {
-        // API returned failure — keep existing courses if any
-        if (courses === null && !hasCachedDataRef.current && mountedRef.current) setFetchError(true)
+
+      if (result.success && result.data) {
+        hasCachedDataRef.current = true
+        setCourses(result.data)
+        setFetchError(false)
+      } else if (!hasCachedDataRef.current) {
+        setFetchError(true)
       }
     } catch (err) {
       console.error('Courses fetch error:', err)
-      // Network/auth error — keep existing courses, flag error only if nothing loaded
-      if (courses === null && !hasCachedDataRef.current && mountedRef.current) setFetchError(true)
+      if (courses === null && !hasCachedDataRef.current && mountedRef.current) {
+        setFetchError(true)
+      }
     } finally {
       inFlightRef.current = false
       if (mountedRef.current) setLoading(false)
     }
   }
+
+  // Single Pusher subscription for all course events
 
   useEffect(() => {
     if (authLoading) return
@@ -116,42 +66,41 @@ export default function CourseExplorer() {
       setLoading(false)
       return
     }
-    // Hydrate from cache instantly to prevent flicker on refresh
-    const cached = readCache(user.id)
-    if (cached) {
+    const cached = HomePageDataService.getCachedContinueCourses(user.id)
+    if (cached?.data) {
       hasCachedDataRef.current = true
-      setCourses(cached)
+      setCourses(cached.data)
       setLoading(false)
     }
-    // Always revalidate on mount/auth change
-    fetchCourses()
+    fetchCourses(Boolean(cached?.data))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, user?.id, authLoading])
 
   useEffect(() => {
-    if (!pusher || !isConnected || !user) return
+    if (!pusher || !isConnected || !user?.id) return
     const channelName = `private-${user.id}`
     const channel = pusher.subscribe(channelName)
     courseChannelRef.current = channel
-    const onUpdate = () => fetchCourses()
-    channel.bind('course-progress-updated', onUpdate)
-    channel.bind('course-enrolled', onUpdate)
+    const onEnroll = () => { clearCache(user.id); fetchCourses(true) }
+    const onProgress = () => { clearCache(user.id); fetchCourses(true) }
+    channel.bind('course-enrolled', onEnroll)
+    channel.bind('course-progress-updated', onProgress)
     return () => {
-      channel.unbind_all()
+      channel.unbind('course-enrolled', onEnroll)
+      channel.unbind('course-progress-updated', onProgress)
       pusher.unsubscribe(channelName)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pusher, isConnected, user?.id])
 
-  const inProgressCourses: InProgressCourse[] = useMemo(() => {
+  const inProgressCourses: ContinueCourse[] = useMemo(() => {
     if (!courses) return []
-    // Permissive filter: show every enrolled, non-completed course.
-    // Previously the strict filter required progress>0 OR completedLessons>0,
-    // which made freshly-enrolled courses vanish on refresh.
     return courses.filter((course: any) => {
       const status = String(course.enrollmentStatus || course.status || 'ACTIVE').toUpperCase()
       if (status === 'COMPLETED' || status === 'CANCELLED' || status === 'ARCHIVED') return false
-      return true
+      const percentage = Number(course.progress?.percentage ?? 0) || 0
+      const completedLessons = Number(course.progress?.completedLessons ?? 0) || 0
+      return percentage > 0 || completedLessons > 0
     })
   }, [courses])
 
@@ -253,7 +202,7 @@ export default function CourseExplorer() {
               (course as any).enrollmentProgress ??
               0
             ) || 0
-            const totalLessons = course.progress?.totalLessons || course._count?.lessons_data || 0
+            const totalLessons = course.progress?.totalLessons || 0
             const completedLessons = course.progress?.completedLessons || 0
 
             return (

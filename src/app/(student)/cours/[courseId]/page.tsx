@@ -253,6 +253,23 @@ export default function CourseMediaPage(props?: { params?: Promise<{ courseId?: 
     return () => clearInterval(interval)
   }, [currentLesson?.id, saveLessonProgress])
 
+  // Send heartbeat to track live course viewing (every 30 seconds)
+  useEffect(() => {
+    if (!courseId || !user?.id) return
+
+    // Send initial heartbeat immediately
+    apiClient.post('/presence/course-heartbeat', { courseId })
+      .catch(() => {/* silent fail - presence is optional */})
+
+    // Send heartbeat every 30 seconds while on this page
+    const heartbeatInterval = setInterval(() => {
+      apiClient.post('/presence/course-heartbeat', { courseId })
+        .catch(() => {/* silent fail */})
+    }, 30000)
+
+    return () => clearInterval(heartbeatInterval)
+  }, [courseId, user?.id])
+
   // Save progress when video is paused or ends
   useEffect(() => {
     const video = videoRef.current

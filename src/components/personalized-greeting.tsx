@@ -53,6 +53,7 @@ export default function PersonalizedGreeting() {
   const [userLocation, setUserLocation] = useState<{ city: string, country: string, lat?: number, lon?: number } | null>(null)
   const [weather, setWeather] = useState<{ temperature: number, condition: string, icon: React.ReactNode } | null>(null)
   const [loadingWeather, setLoadingWeather] = useState(false)
+  const [studyStreak, setStudyStreak] = useState(0)
 
   // Declare functions first
   const fetchDashboardData = async (forceRefresh = false) => {
@@ -76,6 +77,20 @@ export default function PersonalizedGreeting() {
       }
     } catch (error) {
       console.error('Error fetching AI messages:', error)
+    }
+  }
+
+  // Fetch study streak from study tracking API
+  const fetchStudyStreak = async () => {
+    try {
+      const response = await apiClient.get('/study/streak')
+      const data = response.data as any
+      if (response.success && data?.streak !== undefined) {
+        setStudyStreak(data.streak)
+      }
+    } catch (error) {
+      // Silently fail - streak is not critical
+      console.log('Study streak not available yet')
     }
   }
 
@@ -215,6 +230,7 @@ export default function PersonalizedGreeting() {
     if (isAuthenticated && user) {
       fetchDashboardData()
       fetchAIMessages()
+      fetchStudyStreak()
     }
   }, [isAuthenticated, user])
 
@@ -431,7 +447,7 @@ export default function PersonalizedGreeting() {
                   {/* Streak Badge */}
                   <div className="flex flex-col items-center p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-100 dark:border-gray-800">
                     <Flame className="h-6 w-6 text-[#2ECC71] mb-1" />
-                    <span className="font-bold text-gray-900 dark:text-white text-lg">{dashboardData?.analytics?.studyStreak || 0}</span>
+                    <span className="font-bold text-gray-900 dark:text-white text-lg">{studyStreak}</span>
                     <span className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">{lang === "fr" ? "Série de jours d'étude" : "Study streak"}</span>
                   </div>
 

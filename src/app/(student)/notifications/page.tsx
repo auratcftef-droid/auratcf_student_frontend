@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   Bell,
   Search,
@@ -13,13 +15,22 @@ import {
   AlertCircle,
   Info,
   Trash2,
-  MoreHorizontal
+  MessageSquare,
+  Mail,
+  X
 } from "lucide-react"
 import { useLang } from "@/components/language-provider"
 import { apiClient } from "@/lib/api-client"
 import { toast } from "sonner"
 import { formatDistanceToNow } from "date-fns"
 import { fr, enUS } from "date-fns/locale"
+
+interface NotificationSender {
+  id: string
+  firstName: string
+  lastName: string
+  profileImage: string | null
+}
 
 interface Notification {
   id: string
@@ -28,6 +39,7 @@ interface Notification {
   type: 'info' | 'success' | 'warning' | 'error'
   createdAt: string
   read: boolean
+  sender: NotificationSender | null
 }
 
 export default function NotificationsPage() {
@@ -58,7 +70,13 @@ export default function NotificationsPage() {
           message: n.message || '',
           type: (n.type || 'info').toLowerCase(),
           createdAt: n.createdAt || n.notification?.createdAt || new Date().toISOString(),
-          read: n.read || n.userNotification?.status === 'READ' || n.isRead || false
+          read: n.read || n.userNotification?.status === 'READ' || n.isRead || false,
+          sender: n.sender ? {
+            id: n.sender.id,
+            firstName: n.sender.firstName || '',
+            lastName: n.sender.lastName || '',
+            profileImage: n.sender.profileImage || null
+          } : null
         })))
       } else {
         console.warn('Notifications response missing data:', response)
@@ -76,11 +94,10 @@ export default function NotificationsPage() {
   const markAsRead = async (notificationId: string) => {
     try {
       await apiClient.put(`/notifications/${notificationId}/read`)
+      // Update local state only (do NOT re-fetch which overwrites with stale server data)
       setNotifications(prev => 
         prev.map(n => n.id === notificationId ? { ...n, read: true } : n)
       )
-      // Refresh notifications to get updated unread count
-      fetchNotifications()
       toast.success(t("Marqué comme lu", "Marked as read"))
     } catch (error) {
       console.error('Error marking notification as read:', error)
@@ -90,7 +107,7 @@ export default function NotificationsPage() {
 
   const deleteNotification = async (notificationId: string) => {
     try {
-      await apiClient.delete(`/notifications/${notificationId}`)
+      await apiClient.delete(`/notifications/${notificationId}/user`)
       setNotifications(prev => prev.filter(n => n.id !== notificationId))
       toast.success(t("Notification supprimée", "Notification deleted"))
     } catch (error) {
@@ -102,13 +119,35 @@ export default function NotificationsPage() {
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'success':
-        return <CheckCircle className="h-5 w-5 text-green-500" />
+        return (
+          <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center">
+            <CheckCircle className="h-5 w-5 text-green-600" />
+          </div>
+        )
       case 'warning':
-        return <AlertCircle className="h-5 w-5 text-yellow-500" />
+        return (
+          <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center">
+            <AlertCircle className="h-5 w-5 text-amber-600" />
+          </div>
+        )
       case 'error':
-        return <AlertCircle className="h-5 w-5 text-red-500" />
+        return (
+          <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center">
+            <AlertCircle className="h-5 w-5 text-red-600" />
+          </div>
+        )
+      case 'message':
+        return (
+          <div className="h-10 w-10 rounded-full bg-[#e6f9ef] flex items-center justify-center">
+            <MessageSquare className="h-5 w-5 text-[#2ECC71]" />
+          </div>
+        )
       default:
-        return <Info className="h-5 w-5 text-blue-500" />
+        return (
+          <div className="h-10 w-10 rounded-full bg-[#e6f9ef] flex items-center justify-center">
+            <Bell className="h-5 w-5 text-[#2ECC71]" />
+          </div>
+        )
     }
   }
 
@@ -122,10 +161,33 @@ export default function NotificationsPage() {
   if (loading) {
     return (
       <PageShell>
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="w-8 h-8 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
-            <p className="text-muted-foreground">{t("Chargement...", "Loading...")}</p>
+        <div className="container mx-auto px-4 py-8 max-w-4xl">
+          <div className="flex items-center gap-3 mb-8">
+            <Bell className="h-8 w-8 text-[#2ECC71]" />
+            <div>
+              <h1 className="text-3xl font-bold text-foreground">
+                {t("Notifications", "Notifications")}
+              </h1>
+              <p className="text-muted-foreground">
+                {t("Gérez vos notifications", "Manage your notifications")}
+              </p>
+            </div>
+          </div>
+          <div className="space-y-4">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Card key={i}>
+                <CardContent className="p-6">
+                  <div className="flex items-start gap-4">
+                    <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
+                    <div className="flex-1 space-y-3">
+                      <Skeleton className="h-5 w-3/4" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </div>
       </PageShell>
@@ -138,7 +200,9 @@ export default function NotificationsPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
-            <Bell className="h-8 w-8 text-primary" />
+            <div className="h-10 w-10 rounded-full bg-[#e6f9ef] flex items-center justify-center">
+              <Bell className="h-5 w-5 text-[#2ECC71]" />
+            </div>
             <div>
               <h1 className="text-3xl font-bold text-foreground">
                 {t("Notifications", "Notifications")}
@@ -149,7 +213,7 @@ export default function NotificationsPage() {
             </div>
           </div>
           {unreadCount > 0 && (
-            <Badge className="bg-red-500 text-white">
+            <Badge className="bg-[#2ECC71] text-white hover:bg-[#27ae60]">
               {unreadCount} {t("non lues", "unread")}
             </Badge>
           )}
@@ -189,52 +253,72 @@ export default function NotificationsPage() {
             </Card>
           ) : (
             filteredNotifications.map((notification) => (
-              <Card key={notification.id} className={`transition-all hover:shadow-md ${!notification.read ? 'border-l-4 border-l-primary bg-primary/5' : ''}`}>
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-4 flex-1">
-                      {getNotificationIcon(notification.type)}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h3 className="font-semibold text-foreground truncate">
-                            {notification.title}
-                          </h3>
-                          {!notification.read && (
-                            <Badge variant="secondary" className="text-xs">
-                              {t("Nouveau", "New")}
-                            </Badge>
-                          )}
-                        </div>
-                        <p className="text-muted-foreground mb-3 leading-relaxed">
-                          {notification.message}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
+              <Card key={notification.id} className={`transition-all hover:shadow-md ${
+                !notification.read 
+                  ? 'border-l-4 border-l-[#2ECC71] bg-[#f0fdf4] dark:bg-[#1a3a2a]/20' 
+                  : ''
+              }`}>
+                <CardContent className="p-5">
+                  <div className="flex items-start gap-4">
+                    {notification.sender ? (
+                      <div className="relative flex-shrink-0">
+                        <Avatar className="h-10 w-10">
+                          <AvatarImage src={notification.sender.profileImage || undefined} />
+                          <AvatarFallback className="bg-gradient-to-br from-[#2ECC71] to-[#27ae60] text-white text-xs font-medium">
+                            {notification.sender.firstName[0]}{notification.sender.lastName[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        {!notification.read && (
+                          <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-[#2ECC71] border-2 border-white dark:border-gray-900 rounded-full" />
+                        )}
+                      </div>
+                    ) : (
+                      getNotificationIcon(notification.type)
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className={`truncate ${
+                          !notification.read 
+                            ? 'font-bold text-gray-900 dark:text-white' 
+                            : 'font-semibold text-gray-700 dark:text-gray-300'
+                        }`}>
+                          {notification.title}
+                        </h3>
+                        <span className="text-xs text-gray-400 dark:text-gray-500 flex-shrink-0">
                           {formatDistanceToNow(new Date(notification.createdAt), {
                             addSuffix: true,
                             locale: lang === 'fr' ? fr : enUS
                           })}
-                        </p>
+                        </span>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2 ml-4">
-                      {!notification.read && (
+                      <p className={`text-sm mt-1 leading-relaxed ${
+                        !notification.read 
+                          ? 'text-gray-600 dark:text-gray-300' 
+                          : 'text-gray-500 dark:text-gray-400'
+                      }`}>
+                        {notification.message}
+                      </p>
+                      <div className="flex items-center gap-2 mt-3">
+                        {!notification.read && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => markAsRead(notification.id)}
+                            className="text-xs text-[#2ECC71] hover:text-[#27ae60] hover:bg-[#e6f9ef] h-8 px-3"
+                          >
+                            <CheckCircle className="h-3.5 w-3.5 mr-1" />
+                            {t("Marquer comme lu", "Mark as read")}
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => markAsRead(notification.id)}
-                          className="text-xs"
+                          onClick={() => deleteNotification(notification.id)}
+                          className="text-gray-400 hover:text-red-600 hover:bg-red-50 h-8 px-3"
                         >
-                          {t("Marquer comme lu", "Mark as read")}
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => deleteNotification(notification.id)}
-                        className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      </div>
                     </div>
                   </div>
                 </CardContent>

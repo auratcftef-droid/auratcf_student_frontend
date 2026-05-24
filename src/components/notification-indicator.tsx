@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Bell } from "lucide-react"
+import { Bell, User, MessageSquare, FileText, AlertTriangle, CheckCircle, Clock } from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import MessengerIcon from "./icons/messenger-icon"
 import MessageIcon from "./MessageIcon"
 import { Button } from "@/components/ui/button"
@@ -15,12 +16,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/api-client"
 import { useLang } from "@/components/language-provider"
 import { useAuth } from "@/contexts/AuthContext"
 import { useMessagingRoute } from "@/hooks/useMessagingRoute"
 import { formatDistanceToNow } from "date-fns"
 import { fr, enUS } from "date-fns/locale"
+
+interface NotificationSender {
+  id: string
+  firstName: string
+  lastName: string
+  profileImage: string | null
+}
 
 interface Notification {
   id: string
@@ -31,6 +40,7 @@ interface Notification {
   priority: string
   actionUrl?: string
   createdAt: string
+  sender: NotificationSender | null
 }
 
 interface UnreadCountResponse {
@@ -134,7 +144,13 @@ export default function NotificationIndicator({ type }: NotificationIndicatorPro
           setNotifications(notificationsData.map((n: any) => ({
             ...n,
             isRead: n.read || n.userNotification?.status === 'READ' || n.isRead || false,
-            read: n.read || n.userNotification?.status === 'READ' || n.isRead || false
+            read: n.read || n.userNotification?.status === 'READ' || n.isRead || false,
+            sender: n.sender ? {
+              id: n.sender.id,
+              firstName: n.sender.firstName || '',
+              lastName: n.sender.lastName || '',
+              profileImage: n.sender.profileImage || null
+            } : null
           })))
         } else {
           // Transform messages to notification format
@@ -174,18 +190,13 @@ export default function NotificationIndicator({ type }: NotificationIndicatorPro
       
       await apiClient.put(endpoint)
       
-      // Update local state
+      // Update local state immediately (do NOT re-fetch which overwrites with stale server data)
       setNotifications(prev => 
         prev.map(n => n.id === notificationId ? { ...n, isRead: true, read: true } : n)
       )
       
-      // Refresh unread count from server
-      await fetchUnreadCount()
-      
-      // Also refresh notifications list if dropdown is open
-      if (isOpen) {
-        await fetchNotifications()
-      }
+      // Decrement unread count locally for immediate UI feedback
+      setUnreadCount(prev => Math.max(0, prev - 1))
     } catch (error) {
       console.error('Error marking as read:', error)
     }
@@ -286,8 +297,17 @@ export default function NotificationIndicator({ type }: NotificationIndicatorPro
         
         <ScrollArea className="h-80">
           {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+            <div className="p-3 space-y-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-full" />
+                    <Skeleton className="h-3 w-16" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : notifications.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
@@ -307,37 +327,48 @@ export default function NotificationIndicator({ type }: NotificationIndicatorPro
             </div>
           ) : (
             notifications.map((notification) => (
-              <DropdownMenuItem
+              <div
                 key={notification.id}
-                className={`flex flex-col items-start p-3 cursor-pointer ${
-                  !notification.isRead ? 'bg-blue-50 border-l-2 border-l-blue-500' : ''
+                className={`flex items-start gap-3 p-3 cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-gray-800/50 ${
+                  !notification.isRead ? 'bg-[#e6f9ef] dark:bg-[#1a3a2a]/40 border-l-[3px] border-l-[#2ECC71]' : ''
                 }`}
                 onClick={() => handleNotificationClick(notification)}
               >
-                <div className="flex items-start gap-2 w-full">
-                  <div className={`mt-1 ${getPriorityColor(notification.priority)}`}>
-                    {getTypeIcon(notification.type)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h4 className={`text-sm font-medium truncate ${
-                        !notification.isRead ? 'font-semibold' : ''
-                      }`}>
-                        {notification.title}
-                      </h4>
-                      {!notification.isRead && (
-                        <div className="w-2 h-2 bg-blue-600 rounded-full flex-shrink-0"></div>
-                      )}
+                <div className="relative flex-shrink-0 mt-0.5">
+                  {notification.sender ? (
+                    <Avatar className="h-10 w-10">
+                      <AvatarImage src={notification.sender.profileImage || undefined} />
+                      <AvatarFallback className="bg-gradient-to-br from-[#2ECC71] to-[#27ae60] text-white text-xs font-medium">
+                        {notification.sender.firstName[0]}{notification.sender.lastName[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                  ) : (
+                    <div className="h-10 w-10 rounded-full bg-[#e6f9ef] flex items-center justify-center">
+                      <Bell className="h-5 w-5 text-[#2ECC71]" />
                     </div>
-                    <p className="text-xs text-muted-foreground line-clamp-2 mb-1">
-                      {notification.message}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(notification.createdAt)}
-                    </p>
-                  </div>
+                  )}
+                  {!notification.isRead && (
+                    <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-[#2ECC71] border-2 border-white dark:border-gray-900 rounded-full" />
+                  )}
                 </div>
-              </DropdownMenuItem>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className={`text-sm truncate ${
+                      !notification.isRead ? 'font-semibold text-gray-900 dark:text-white' : 'font-medium text-gray-700 dark:text-gray-300'
+                    }`}>
+                      {notification.title}
+                    </h4>
+                    <span className="text-[11px] text-gray-400 dark:text-gray-500 flex-shrink-0">
+                      {formatDate(notification.createdAt)}
+                    </span>
+                  </div>
+                  <p className={`text-xs line-clamp-2 mt-0.5 ${
+                    !notification.isRead ? 'text-gray-600 dark:text-gray-300' : 'text-gray-400 dark:text-gray-500'
+                  }`}>
+                    {notification.message}
+                  </p>
+                </div>
+              </div>
             ))
           )}
         </ScrollArea>

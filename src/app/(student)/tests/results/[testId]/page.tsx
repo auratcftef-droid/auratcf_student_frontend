@@ -162,7 +162,7 @@ export default function TestResultsPage() {
             level: attempt.test.level || 'B1',
             questions: attempt.questions?.map((qa: any) => {
               // Convert user answer from index to actual text for display
-              let displayUserAnswer = qa.userAnswer;
+              let displayUserAnswer = qa.answer;
               
               // Normalize options to array format
               let normalizedOptions: string[] = [];
@@ -190,13 +190,13 @@ export default function TestResultsPage() {
               
               // For multiple-choice, convert index to text
               if (qa.question?.type === 'multiple-choice' && normalizedOptions.length > 0) {
-                if (typeof qa.userAnswer === 'string') {
-                  const answerIndex = parseInt(qa.userAnswer);
+                if (typeof qa.answer === 'string') {
+                  const answerIndex = parseInt(qa.answer);
                   if (!isNaN(answerIndex) && normalizedOptions[answerIndex]) {
                     displayUserAnswer = normalizedOptions[answerIndex];
                   }
-                } else if (typeof qa.userAnswer === 'number' && normalizedOptions[qa.userAnswer]) {
-                  displayUserAnswer = normalizedOptions[qa.userAnswer];
+                } else if (typeof qa.answer === 'number' && normalizedOptions[qa.answer]) {
+                  displayUserAnswer = normalizedOptions[qa.answer];
                 }
               }
               
@@ -306,6 +306,18 @@ export default function TestResultsPage() {
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
   }
 
+  // TCF/TEF CEFR Level calculation based on percentage score
+  const getCEFRLevel = (percentage: number): { level: string; description: string } => {
+    // TCF Canada scale: 0-699 points mapped to CEFR levels
+    // Approximate mapping from percentage to CEFR level
+    if (percentage >= 86) return { level: 'C2', description: t('Maîtrise', 'Mastery') }
+    if (percentage >= 72) return { level: 'C1', description: t('Avancé', 'Advanced') }
+    if (percentage >= 58) return { level: 'B2', description: t('Intermédiaire supérieur', 'Upper Intermediate') }
+    if (percentage >= 43) return { level: 'B1', description: t('Intermédiaire', 'Intermediate') }
+    if (percentage >= 29) return { level: 'A2', description: t('Élémentaire', 'Elementary') }
+    return { level: 'A1', description: t('Débutant', 'Beginner') }
+  }
+
   const getQuestionTypeLabel = (type: string, section?: string | null) => {
     if (section) return section
     const typeMap: Record<string, string> = {
@@ -338,9 +350,13 @@ export default function TestResultsPage() {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="text-center">
-          <div className="flex flex-col items-center justify-center gap-4">
-            <div className="w-10 h-10 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto" />
-            <p className="text-gray-600">{t("Chargement des résultats...", "Loading results...")}</p>
+          <div className="flex flex-col items-center justify-center gap-6">
+            <div className="flex space-x-2">
+              <div className="w-3 h-3 bg-emerald-600 rounded-full animate-bounce [animation-delay:0ms]" />
+              <div className="w-3 h-3 bg-emerald-600 rounded-full animate-bounce [animation-delay:150ms]" />
+              <div className="w-3 h-3 bg-emerald-600 rounded-full animate-bounce [animation-delay:300ms]" />
+            </div>
+            <p className="text-gray-600 font-medium">{t("Chargement des résultats...", "Loading results...")}</p>
           </div>
         </div>
       </div>
@@ -396,11 +412,26 @@ export default function TestResultsPage() {
                 </p>
                 <Award className="w-4 h-4 text-gray-600" />
               </div>
-              <p className={`mt-2 text-3xl font-bold leading-tight ${
-                result.percentage >= 80 ? "text-green-600" : result.percentage >= 60 ? "text-yellow-600" : "text-red-600"
-              }`}>
-                {result.percentage}%
-              </p>
+              <div className="mt-2">
+                <p className={`text-3xl font-bold leading-tight ${
+                  result.percentage >= 80 ? "text-green-600" : result.percentage >= 60 ? "text-yellow-600" : "text-red-600"
+                }`}>
+                  {result.percentage}%
+                </p>
+                {(() => {
+                  const cefr = getCEFRLevel(result.percentage)
+                  return (
+                    <div className="mt-1 flex items-center gap-2">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-700">
+                        {cefr.level}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {cefr.description}
+                      </span>
+                    </div>
+                  )
+                })()}
+              </div>
             </div>
 
             <div className="flex flex-col justify-between rounded-lg border border-gray-200 bg-white p-5">
@@ -788,7 +819,11 @@ export default function TestResultsPage() {
                 {analysisLoading ? (
                   <div className="flex items-center justify-center py-12">
                     <div className="text-center">
-                      <div className="w-12 h-12 border-4 border-emerald-600/20 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4" />
+                      <div className="flex space-x-2 justify-center mb-4">
+                        <div className="w-3 h-3 bg-emerald-600 rounded-full animate-bounce [animation-delay:0ms]" />
+                        <div className="w-3 h-3 bg-emerald-600 rounded-full animate-bounce [animation-delay:150ms]" />
+                        <div className="w-3 h-3 bg-emerald-600 rounded-full animate-bounce [animation-delay:300ms]" />
+                      </div>
                       <p className="text-gray-600">{t("Chargement de l'analyse...", "Loading analysis...")}</p>
                     </div>
                   </div>
@@ -853,7 +888,7 @@ export default function TestResultsPage() {
                           return (
                             <div key={section} className="space-y-2">
                               <div className="flex items-center justify-between">
-                                <span className="text-sm font-medium text-gray-700">{section}</span>
+                                <span className="text-sm font-medium text-gray-700">{getQuestionTypeLabel(section)}</span>
                                 <span className={`text-sm font-semibold ${
                                   sectionData.score >= 70 
                                     ? 'text-green-700' 
@@ -956,7 +991,7 @@ export default function TestResultsPage() {
                             return (
                               <div key={section} className="border-l-4 border-red-500 pl-4">
                                 <h4 className="font-medium text-gray-800 mb-2">
-                                  {section} ({incorrectQuestions.length} {t("erreur(s)", "error(s)")})
+                                  {getQuestionTypeLabel(section)} ({incorrectQuestions.length} {t("erreur(s)", "error(s)")})
                                 </h4>
                                 <div className="space-y-2">
                                   {incorrectQuestions.slice(0, 5).map((q: any, idx: number) => (
@@ -1051,7 +1086,7 @@ export default function TestResultsPage() {
                             return (
                               <div key={section} className="p-4 border border-gray-200 rounded-lg">
                                 <div className="flex items-center justify-between mb-3">
-                                  <h4 className="font-semibold text-gray-800">{section}</h4>
+                                  <h4 className="font-semibold text-gray-800">{getQuestionTypeLabel(section)}</h4>
                                   <span className={`text-lg font-bold ${
                                     sectionData.score >= 70 ? 'text-green-600' : 
                                     sectionData.score >= 50 ? 'text-yellow-600' : 'text-red-600'

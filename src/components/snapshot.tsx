@@ -30,8 +30,8 @@ import {
 } from "lucide-react"
 import { useLang } from "./language-provider"
 import { useAuth } from "@/contexts/AuthContext"
-import { apiClient } from "@/lib/api-client"
 import { usePusher } from "@/hooks/usePusher"
+import { DashboardDataService } from "@/lib/services/dashboardDataService"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 
@@ -51,6 +51,7 @@ interface NormalizedAchievement {
 interface FetchResult {
   ok: boolean
   canceled?: boolean
+  fromCache?: boolean
 }
 
 // Achievement icon mapping based on title keywords - NO BACKGROUNDS, icons only
@@ -59,100 +60,90 @@ const getAchievementIcon = (title: string, type?: string) => {
   
   // Test-related achievements
   if (titleLower.includes('test') || titleLower.includes('examen') || titleLower.includes('quiz')) {
-    return { icon: Target, color: 'text-blue-500' }
+    return { icon: Target, color: 'text-blue-500', background: 'bg-blue-500/10 border-blue-500/20' }
   }
   // Streak/series achievements
   if (titleLower.includes('serie') || titleLower.includes('streak') || titleLower.includes('jour') || titleLower.includes('day')) {
-    return { icon: Flame, color: 'text-orange-500' }
+    return { icon: Flame, color: 'text-orange-500', background: 'bg-orange-500/10 border-orange-500/20' }
   }
   // Level up achievements
   if (titleLower.includes('niveau') || titleLower.includes('level') || titleLower.includes('maîtrise') || titleLower.includes('mastery')) {
-    return { icon: Trophy, color: 'text-yellow-500' }
+    return { icon: Trophy, color: 'text-yellow-500', background: 'bg-yellow-500/10 border-yellow-500/20' }
   }
   // Listening achievements
   if (titleLower.includes('écoute') || titleLower.includes('listening') || titleLower.includes('oral')) {
-    return { icon: Headphones, color: 'text-purple-500' }
+    return { icon: Headphones, color: 'text-purple-500', background: 'bg-purple-500/10 border-purple-500/20' }
   }
   // Reading achievements
   if (titleLower.includes('lecture') || titleLower.includes('reading') || titleLower.includes('écrit')) {
-    return { icon: BookOpen, color: 'text-green-500' }
+    return { icon: BookOpen, color: 'text-green-500', background: 'bg-green-500/10 border-green-500/20' }
   }
   // Writing achievements
   if (titleLower.includes('écriture') || titleLower.includes('writing') || titleLower.includes('expression écrite')) {
-    return { icon: PenTool, color: 'text-pink-500' }
+    return { icon: PenTool, color: 'text-pink-500', background: 'bg-pink-500/10 border-pink-500/20' }
   }
   // Speaking achievements
   if (titleLower.includes('parler') || titleLower.includes('speaking') || titleLower.includes('conversation')) {
-    return { icon: MessageCircle, color: 'text-cyan-500' }
+    return { icon: MessageCircle, color: 'text-cyan-500', background: 'bg-cyan-500/10 border-cyan-500/20' }
   }
   // Vocabulary achievements
   if (titleLower.includes('vocabulaire') || titleLower.includes('vocabulary') || titleLower.includes('mot')) {
-    return { icon: BookOpen, color: 'text-indigo-500' }
+    return { icon: BookOpen, color: 'text-indigo-500', background: 'bg-indigo-500/10 border-indigo-500/20' }
   }
   // Grammar achievements
   if (titleLower.includes('grammaire') || titleLower.includes('grammar') || titleLower.includes('conjugaison')) {
-    return { icon: CheckCircle2, color: 'text-teal-500' }
+    return { icon: CheckCircle2, color: 'text-teal-500', background: 'bg-teal-500/10 border-teal-500/20' }
   }
   // Speed/Quick achievements
   if (titleLower.includes('rapide') || titleLower.includes('speed') || titleLower.includes('vite') || titleLower.includes('flash')) {
-    return { icon: Zap, color: 'text-yellow-500' }
+    return { icon: Zap, color: 'text-yellow-500', background: 'bg-yellow-500/10 border-yellow-500/20' }
   }
   // Perfect score achievements
   if (titleLower.includes('parfait') || titleLower.includes('perfect') || titleLower.includes('100%')) {
-    return { icon: Crown, color: 'text-amber-500' }
+    return { icon: Crown, color: 'text-amber-500', background: 'bg-amber-500/10 border-amber-500/20' }
   }
   // Progress achievements
   if (titleLower.includes('progrès') || titleLower.includes('progress') || titleLower.includes('amélioration')) {
-    return { icon: TrendingUp, color: 'text-emerald-500' }
+    return { icon: TrendingUp, color: 'text-emerald-500', background: 'bg-emerald-500/10 border-emerald-500/20' }
   }
   // First-time achievements
   if (titleLower.includes('premier') || titleLower.includes('first') || titleLower.includes('début')) {
-    return { icon: Rocket, color: 'text-red-500' }
+    return { icon: Rocket, color: 'text-red-500', background: 'bg-red-500/10 border-red-500/20' }
   }
   // Knowledge/Wisdom achievements
   if (titleLower.includes('savant') || titleLower.includes('expert') || titleLower.includes('maître')) {
-    return { icon: Lightbulb, color: 'text-amber-500' }
+    return { icon: Lightbulb, color: 'text-amber-500', background: 'bg-amber-500/10 border-amber-500/20' }
   }
   // Premium/Special achievements
   if (titleLower.includes('premium') || titleLower.includes('élite') || titleLower.includes('diamant')) {
-    return { icon: Gem, color: 'text-violet-500' }
+    return { icon: Gem, color: 'text-violet-500', background: 'bg-violet-500/10 border-violet-500/20' }
   }
   // Medal achievements
   if (titleLower.includes('médaille') || titleLower.includes('médaille')) {
-    return { icon: Medal, color: 'text-yellow-600' }
+    return { icon: Medal, color: 'text-yellow-600', background: 'bg-yellow-600/10 border-yellow-600/20' }
   }
   // Star achievements
   if (titleLower.includes('star') || titleLower.includes('étoile') || titleLower.includes('brillant')) {
-    return { icon: Star, color: 'text-yellow-500' }
+    return { icon: Star, color: 'text-yellow-500', background: 'bg-yellow-500/10 border-yellow-500/20' }
   }
   // Time-based achievements
   if (titleLower.includes('temps') || titleLower.includes('time') || titleLower.includes('heure')) {
-    return { icon: Clock, color: 'text-gray-500' }
+    return { icon: Clock, color: 'text-gray-500', background: 'bg-gray-500/10 border-gray-500/20' }
   }
   // Default
-  return { icon: Award, color: 'text-emerald-500' }
+  return { icon: Award, color: 'text-emerald-500', background: 'bg-emerald-500/10 border-emerald-500/20' }
 }
 
-const DASHBOARD_CACHE_KEY = "snapshot_dashboard_v2"
-const ACHIEVEMENTS_CACHE_KEY = "snapshot_achievements_v2"
-const CACHE_TTL = 10 * 60 * 1000
+// Use unified cache keys from dashboardDataService
+// Legacy cache keys for migration (will be cleared on first load)
+const LEGACY_DASHBOARD_CACHE_KEY = "snapshot_dashboard_v2"
+const LEGACY_ACHIEVEMENTS_CACHE_KEY = "snapshot_achievements_v2"
 
-function readCache<T>(key: string, userId: string | undefined): T | null {
-  try {
-    if (typeof window === "undefined" || !userId) return null
-    const raw = localStorage.getItem(`${key}_${userId}`)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    if (!parsed?.timestamp || Date.now() - parsed.timestamp > CACHE_TTL) return null
-    return parsed.data as T
-  } catch { return null }
-}
-
-function writeCache(key: string, userId: string | undefined, data: any) {
-  try {
-    if (typeof window === "undefined" || !userId) return
-    localStorage.setItem(`${key}_${userId}`, JSON.stringify({ data, timestamp: Date.now() }))
-  } catch { /* ignore quota errors */ }
+// Clear legacy cache on first load to migrate to unified cache
+function clearLegacyCache(userId: string | undefined) {
+  if (typeof window === "undefined" || !userId) return
+  localStorage.removeItem(`${LEGACY_DASHBOARD_CACHE_KEY}_${userId}`)
+  localStorage.removeItem(`${LEGACY_ACHIEVEMENTS_CACHE_KEY}_${userId}`)
 }
 
 export default function Snapshot() {
@@ -162,8 +153,7 @@ export default function Snapshot() {
   const dashboardChannelRef = useRef<any>(null)
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [achievementsResponse, setAchievementsResponse] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
-  const [loaded, setLoaded] = useState(false)
+  const [loadingAchievements, setLoadingAchievements] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const dashInFlightRef = useRef(false)
@@ -172,97 +162,80 @@ export default function Snapshot() {
   const requestVersionRef = useRef(0)
   useEffect(() => () => { mountedRef.current = false }, [])
 
-  // Helper to create API request with Axios timeout (15s default)
-  const fetchWithTimeout = async (url: string, timeoutMs = 15000) => {
-    return apiClient.get(url, { timeout: timeoutMs })
-  }
-
-  const fetchDashboardData = async (): Promise<FetchResult> => {
+  const fetchDashboardData = async (forceRefresh = false): Promise<FetchResult> => {
     if (dashInFlightRef.current || !user?.id) return { ok: false, canceled: true }
     dashInFlightRef.current = true
     const uid = user.id
     try {
-      const response = await fetchWithTimeout('/home/dashboard', 15000)
+      // Use unified DashboardDataService instead of direct API call
+      const result = await DashboardDataService.fetchDashboardData(uid, forceRefresh)
       if (!mountedRef.current) return { ok: false }
 
-      if (!response.success && response.error?.code === 'ERR_CANCELED') {
-        return { ok: false, canceled: true }
+      if (result.success && result.data) {
+        setDashboardData(result.data)
+        return { ok: true, fromCache: result.fromCache }
       }
 
-      if (response.success && response.data) {
-        setDashboardData(response.data)
-        writeCache(DASHBOARD_CACHE_KEY, uid, response.data)
-        return { ok: true }
-      }
-
-      const cached = readCache(DASHBOARD_CACHE_KEY, uid)
-      if (cached) {
-        setDashboardData(cached)
-        return { ok: true }
+      // Handle error with proper error message
+      if (result.error) {
+        // If we have cached data, use it
+        if (dashboardData) {
+          return { ok: true, fromCache: true }
+        }
+        // Set error message for UI
+        if (result.error.type !== 'TIMEOUT' || !result.error.recoverable) {
+          setError(result.error.message)
+        }
+        return { ok: false, canceled: result.error.type === 'TIMEOUT' }
       }
 
       return { ok: false }
     } catch (err: any) {
-      // Only log non-abort errors
-      if (err.name !== 'AbortError' && err.code !== 'ERR_CANCELED') {
+      const isTimeoutOrAbort = err.name === 'AbortError' ||
+        err.code === 'ERR_CANCELED' ||
+        err.code === 'ECONNABORTED'
+      if (!isTimeoutOrAbort) {
         console.error('Dashboard fetch error:', err)
+        setError(lang === 'fr' ? 'Erreur de chargement' : 'Loading error')
       }
-      // Use cached data if available on error
-      const cached = readCache(DASHBOARD_CACHE_KEY, uid)
-      if (cached && !dashboardData) {
-        setDashboardData(cached)
-        return { ok: true }
-      }
-
-      if (err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
-        return { ok: false, canceled: true }
-      }
-
-      return { ok: false }
+      return { ok: false, canceled: isTimeoutOrAbort }
     } finally {
       dashInFlightRef.current = false
     }
   }
 
-  const fetchAchievements = async (): Promise<FetchResult> => {
+  const fetchAchievements = async (forceRefresh = false): Promise<FetchResult> => {
     if (achInFlightRef.current || !user?.id) return { ok: false, canceled: true }
     achInFlightRef.current = true
     const uid = user.id
     try {
-      const response = await fetchWithTimeout('/achievements/recent', 15000)
+      // Use unified DashboardDataService instead of direct API call
+      const result = await DashboardDataService.fetchAchievements(uid, forceRefresh)
       if (!mountedRef.current) return { ok: false }
 
-      if (!response.success && response.error?.code === 'ERR_CANCELED') {
-        return { ok: false, canceled: true }
-      }
-
-      if (response.success) {
-        const list = Array.isArray(response.data) ? response.data : []
+      if (result.success && result.data) {
+        const achievements = Array.isArray(result.data.achievements) ? result.data.achievements : []
         const haveCached = Array.isArray(achievementsResponse) && achievementsResponse.length > 0
-        if (list.length > 0 || !haveCached) {
-          setAchievementsResponse(response.data)
-          writeCache(ACHIEVEMENTS_CACHE_KEY, uid, response.data)
+        if (achievements.length > 0 || !haveCached) {
+          setAchievementsResponse(achievements)
         }
-        return { ok: true }
+        return { ok: true, fromCache: result.fromCache }
       }
 
-      const cached = readCache(ACHIEVEMENTS_CACHE_KEY, uid)
-      if (cached && Array.isArray(cached) && cached.length > 0) {
-        setAchievementsResponse(cached)
-        return { ok: true }
+      // Handle error - silently fail for achievements (not critical)
+      if (result.error && !achievementsResponse) {
+        // Set empty array to avoid infinite loading
+        setAchievementsResponse([])
       }
 
       return { ok: false }
     } catch (err: any) {
-      // Only log non-abort errors
       if (err.name !== 'AbortError' && err.code !== 'ERR_CANCELED') {
         console.error('Achievements fetch error:', err)
       }
-      // Use cached data if available on error
-      const cached = readCache(ACHIEVEMENTS_CACHE_KEY, uid)
-      if (cached && !achievementsResponse) {
-        setAchievementsResponse(cached)
-        return { ok: true }
+      // Set empty array on error to avoid infinite loading
+      if (!achievementsResponse) {
+        setAchievementsResponse([])
       }
 
       if (err.name === 'AbortError' || err.code === 'ERR_CANCELED') {
@@ -275,75 +248,78 @@ export default function Snapshot() {
     }
   }
 
-  // Unified loading state management
   useEffect(() => {
     const currentRequest = ++requestVersionRef.current
     let active = true
 
     if (!isAuthenticated || !user) {
-      setLoading(false)
-      setLoaded(true)
+      setLoadingAchievements(false)
       setError(null)
       return
     }
 
-    setLoading(true)
-    setLoaded(false)
+    setLoadingAchievements(true)
     setError(null)
 
-    // Hydrate from cache instantly for fast UI
-    const cachedDashboard = readCache<any>(DASHBOARD_CACHE_KEY, user.id)
-    const cachedAchievements = readCache<any>(ACHIEVEMENTS_CACHE_KEY, user.id)
-    
+    // Clear legacy cache on first load (migration to unified cache)
+    clearLegacyCache(user.id)
+
     let hasCache = false
-    if (cachedDashboard) {
-      setDashboardData(cachedDashboard)
+    const cachedDashboard = DashboardDataService.getCachedDashboard(user.id)
+    const cachedAchievements = DashboardDataService.getCachedAchievements(user.id)
+
+    if (cachedDashboard?.data) {
+      setDashboardData(cachedDashboard.data)
       hasCache = true
     }
-    // Only use cached achievements if it's a non-empty array (avoid stale empty cache)
-    if (cachedAchievements && Array.isArray(cachedAchievements) && cachedAchievements.length > 0) {
-      setAchievementsResponse(cachedAchievements)
+
+    if (Array.isArray(cachedAchievements?.data?.achievements)) {
+      setAchievementsResponse(cachedAchievements.data.achievements)
       hasCache = true
-    }
-    
-    // If we have cache, render immediately while revalidating in background
-    if (hasCache) {
-      setLoading(false)
-      setLoaded(true)
+      setLoadingAchievements(false)
     }
 
-    const load = async () => {
-      const [dashboardResult, achievementsResult] = await Promise.all([
-        fetchDashboardData(),
-        fetchAchievements(),
-      ])
+    fetchDashboardData(Boolean(cachedDashboard?.data))
+      .then((dashboardResult) => {
+        if (!active || !mountedRef.current || requestVersionRef.current !== currentRequest) {
+          return
+        }
 
-      if (!active || !mountedRef.current || requestVersionRef.current !== currentRequest) {
-        return
-      }
+        if (!dashboardResult.ok && !dashboardResult.canceled && !dashboardData && !hasCache) {
+          setError(lang === 'fr' ? 'Impossible de charger le snapshot.' : 'Failed to load snapshot data.')
+        }
+      })
+      .catch((err) => {
+        if (!active || !mountedRef.current || requestVersionRef.current !== currentRequest) {
+          return
+        }
+        if (err?.code !== 'ERR_CANCELED') {
+          console.error('[Snapshot] Unexpected dashboard load error:', err)
+        }
+      })
+    fetchAchievements(Boolean(cachedAchievements?.data))
+      .then((achievementsResult) => {
+        if (!active || !mountedRef.current || requestVersionRef.current !== currentRequest) {
+          return
+        }
 
-      const anyFailed = !dashboardResult.ok || !achievementsResult.ok
-      const allCanceled = Boolean(dashboardResult.canceled) && Boolean(achievementsResult.canceled)
-
-      if (anyFailed && !allCanceled && !hasCache) {
-        setError(lang === 'fr' ? 'Impossible de charger le snapshot.' : 'Failed to load snapshot data.')
-      }
-
-      setLoading(false)
-      setLoaded(true)
-    }
-
-    load().catch((err) => {
-      if (!active || !mountedRef.current || requestVersionRef.current !== currentRequest) {
-        return
-      }
-      if (err?.code !== 'ERR_CANCELED') {
-        console.error('[Snapshot] Unexpected load error:', err)
-        setError(lang === 'fr' ? 'Impossible de charger le snapshot.' : 'Failed to load snapshot data.')
-      }
-      setLoading(false)
-      setLoaded(true)
-    })
+        if (!achievementsResult.ok && !achievementsResult.canceled && !Array.isArray(achievementsResponse) && !hasCache) {
+          setError(lang === 'fr' ? 'Impossible de charger les réussites.' : 'Failed to load achievements.')
+        }
+      })
+      .catch((err) => {
+        if (!active || !mountedRef.current || requestVersionRef.current !== currentRequest) {
+          return
+        }
+        if (err?.code !== 'ERR_CANCELED') {
+          console.error('[Snapshot] Unexpected achievements load error:', err)
+        }
+      })
+      .finally(() => {
+        if (active && mountedRef.current && requestVersionRef.current === currentRequest) {
+          setLoadingAchievements(false)
+        }
+      })
 
     return () => {
       active = false
@@ -360,10 +336,18 @@ export default function Snapshot() {
     channel.bind('dashboard-updated', (data: any) => {
       if (data?.dashboardData) {
         setDashboardData(data.dashboardData)
-        writeCache(DASHBOARD_CACHE_KEY, user.id, data.dashboardData)
+        // Unified cache is handled by DashboardDataService
       }
     })
 
+    // Listen for achievement unlocked to invalidate achievements cache
+    channel.bind('achievement-unlocked', (data: any) => {
+      // Invalidate achievements cache and refresh
+      DashboardDataService.invalidateOnEvent('ACHIEVEMENT_UNLOCKED', user.id)
+      fetchAchievements()
+    })
+
+    // Listen for XP updates
     channel.bind('xp-updated', (data: any) => {
       setDashboardData((prev: any) => {
         if (!prev) return prev
@@ -376,7 +360,6 @@ export default function Snapshot() {
             monthlyXP: data.monthlyXP ?? prev.user?.monthlyXP,
           },
         }
-        writeCache(DASHBOARD_CACHE_KEY, user.id, next)
         return next
       })
     })
@@ -390,27 +373,33 @@ export default function Snapshot() {
   }, [pusher, isConnected, user])
 
   const recentAchievements: NormalizedAchievement[] = React.useMemo(() => {
-    if (Array.isArray(achievementsResponse) && achievementsResponse.length > 0) {
-      return achievementsResponse.map((a: any) => ({
+    if (!Array.isArray(achievementsResponse) || achievementsResponse.length === 0) return []
+    return achievementsResponse
+      .filter((a: any) => a.isCompleted && !a.isLocked && a.earnedAt)
+      .sort((a: any, b: any) => new Date(b.earnedAt).getTime() - new Date(a.earnedAt).getTime())
+      .slice(0, 5)
+      .map((a: any) => ({
         id: String(a.id),
         title: a.title,
         description: a.description,
-        date: a.earnedAt
-          ? new Date(a.earnedAt).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-US", { day: "2-digit", month: "short" })
-          : "",
+        date: new Date(a.earnedAt).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-US", { day: "2-digit", month: "short" }),
         xp: Number(a.points) || 0,
-        isLocked: a.isLocked || false,
-        isCompleted: a.isCompleted || false,
+        isLocked: false,
+        isCompleted: true,
         category: a.category,
+        icon: a.icon,
       }))
-    }
-    return []
   }, [achievementsResponse, lang])
+
+  const totalUnlocked = React.useMemo(() => {
+    if (!Array.isArray(achievementsResponse)) return 0
+    return achievementsResponse.filter((a: any) => a.isCompleted && !a.isLocked).length
+  }, [achievementsResponse])
 
   const weeklyXP = Math.max(0, Number(dashboardData?.user?.weeklyXP) || 0)
   // Remove artificial 500 limit - show actual XP earned
   const xpGoal = Math.max(500, weeklyXP * 1.2) // Dynamic goal based on actual progress
-  const showSkeleton = !loaded && loading
+  const showSkeleton = achievementsResponse === null && loadingAchievements
 
   if (!isAuthenticated) {
     return (
@@ -480,13 +469,13 @@ export default function Snapshot() {
                 </h3>
               </div>
               <span className="text-xs font-medium text-muted-foreground bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">
-                {recentAchievements.length} {lang === "fr" ? "au total" : "total"}
+                {showSkeleton ? "..." : `${totalUnlocked} ${lang === "fr" ? "débloquées" : "unlocked"}`}
               </span>
             </div>
           </div>
 
           {/* Achievements List */}
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
+          <div className="max-h-[320px] overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
             <AnimatePresence mode="wait">
               {showSkeleton && recentAchievements.length === 0 ? (
                 <motion.div
@@ -547,7 +536,7 @@ export default function Snapshot() {
                 </motion.div>
               ) : (
                 recentAchievements.slice(0, 5).map((achievement, index) => {
-                  const { icon: IconComponent, color } = getAchievementIcon(achievement.title, achievement.category)
+                  const { icon: IconComponent, color, background } = getAchievementIcon(achievement.title, achievement.category)
                   const isLocked = achievement.isLocked
                   return (
                     <motion.div
@@ -562,9 +551,13 @@ export default function Snapshot() {
                       {/* Achievement Icon */}
                       <div className={`flex-shrink-0 ${isLocked ? '' : 'group-hover:scale-105 transition-transform'}`}>
                         {isLocked ? (
-                          <Lock className="h-5 w-5 text-gray-400" strokeWidth={1.5} />
+                          <div className="size-10 rounded-xl border border-gray-200 bg-gray-100/80 dark:border-gray-800 dark:bg-gray-900/70 flex items-center justify-center">
+                            <Lock className="h-4.5 w-4.5 text-gray-400" strokeWidth={1.6} />
+                          </div>
                         ) : (
-                          <IconComponent className={`h-5 w-5 ${color}`} strokeWidth={1.5} />
+                          <div className={`size-10 rounded-xl border flex items-center justify-center shadow-sm ${background}`}>
+                            <IconComponent className={`h-4.5 w-4.5 ${color}`} strokeWidth={1.8} />
+                          </div>
                         )}
                       </div>
                       

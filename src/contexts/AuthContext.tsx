@@ -150,18 +150,34 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return true
       }
       
-      // If server is unreachable, don't return false (which triggers logout)
-      if (response.error?.code === 'NETWORK_ERROR' || response.error?.code === 'ERR_NETWORK') {
-        console.log('📡 Network error during refresh, keeping existing session')
-        return true // Optimistically assume valid so we don't logout
+      // If server is unreachable or errored (DB cold start = 503/5xx), keep existing session.
+      // Only a genuine 401 means the refresh token itself is invalid.
+      const errCode = response.error?.code
+      const httpStatus = parseInt(errCode || '0', 10)
+      const isServerOrNetworkError =
+        errCode === 'NETWORK_ERROR' ||
+        errCode === 'ERR_NETWORK' ||
+        errCode === 'TOKEN_REFRESH_SERVER_ERROR' ||
+        errCode === 'SERVICE_UNAVAILABLE' ||
+        (httpStatus >= 500 && httpStatus <= 599)
+      if (isServerOrNetworkError) {
+        console.log('Server/network error during refresh, keeping existing session')
+        return true
       }
 
+      // Only reach here on a genuine 401 from the backend
       return false
     } catch (error: any) {
-      console.error('Refresh token error:', error)
+      // TOKEN_REFRESH_SERVER_ERROR = api-client detected a 5xx/network error on /auth/refresh.
+      // The token may still be valid — keep the session alive rather than forcing a logout.
+      if (error?.message === 'TOKEN_REFRESH_SERVER_ERROR') {
+        console.log('Server/network error thrown during refresh, keeping existing session')
+        return true
+      }
+      // Any other thrown error (e.g. TOKEN_INVALID) means the token is genuinely bad.
+      console.error('Refresh token genuinely failed, logging out:', error?.message)
       return false
     }
-
   }
 
   const checkAuthStatus = async () => {
@@ -175,33 +191,48 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const storedUser = localStorage.getItem('user')
       const session = await SessionManager.initializeSession()
 
-      if (!session || !storedUser) {
-        console.log('AuthContext: No session or user data found on initialization')
+      if (!session) {
+        console.log('AuthContext: No session found on initialization')
         setUser(null)
         setLoading(false)
         updateAuthCookies(null)
         return
       }
 
-      const userData = JSON.parse(storedUser)
+      // Use stored user or extract from session
+      let userData: User
+      if (storedUser) {
+        userData = JSON.parse(storedUser)
+      } else if (session.user) {
+        userData = session.user as User
+        // Persist for future hard refreshes
+        localStorage.setItem('user', JSON.stringify(userData))
+        console.log('AuthContext: User persisted to localStorage from session')
+      } else {
+        console.log('AuthContext: No user data in session or storage')
+        setUser(null)
+        setLoading(false)
+        updateAuthCookies(null)
+        return
+      }
+
       setUser(userData)
       updateAuthCookies(userData)
       
       const tokenValid = await refreshTokenIfNeeded()
       if (tokenValid) {
         apiClient.get('/auth/verify').then(res => {
-          // Only logout if the server explicitly says the token is invalid (401)
-          // If the server is unreachable (success=false but not 401), keep the session
-          if (!res.success && res.error?.code !== 'NETWORK_ERROR' && res.error?.code !== 'ERR_NETWORK') {
-            console.log('🔒 Verification failed, logging out')
+          // Only logout on explicit 401 — DB cold starts return 500, network issues
+          // return non-HTTP errors. Neither should trigger a logout.
+          if (!res.success && (res.error?.code === '401' || res.error?.code === 'UNAUTHORIZED')) {
+            console.log('Token explicitly rejected by server (401), logging out')
             logout()
           }
         }).catch(() => {
-          // Generic catch for network-level failures in axios that didn't reach interceptor logic
-          console.log('📡 Verification network error, keeping session')
+          console.log('Verification network error, keeping session')
         })
       } else {
-        console.log('🔒 Token refresh failed, logging out')
+        console.log('Token refresh failed, logging out')
         await logout()
       }
 

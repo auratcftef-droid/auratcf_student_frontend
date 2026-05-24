@@ -1,8 +1,6 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { X, Send } from "lucide-react"
 
@@ -55,65 +53,59 @@ export function ChatPanel({
   }
 
   return (
-    <div className="w-80 bg-black border-l border-white/20 flex flex-col">
-      <div className="flex items-center justify-between p-4 border-b border-white/20">
+    <div className="w-full h-full bg-[#2d2d2d] flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-2">
-          <h2 className="font-semibold text-white">Chat</h2>
+          <h2 className="font-semibold text-white text-sm">In-call messages</h2>
           {!isConnected && (
             <div className="w-2 h-2 bg-red-500 rounded-full" title="Disconnected" />
           )}
         </div>
-        <Button variant="ghost" size="sm" onClick={onClose} className="w-8 h-8 p-0 text-white hover:bg-white/10">
+        <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors">
           <X className="w-4 h-4" />
-        </Button>
+        </button>
       </div>
 
-      <ScrollArea className="flex-1 p-4 bg-black" ref={scrollAreaRef}>
-        <div className="space-y-4">
+      <ScrollArea className="flex-1 px-3 py-5" ref={scrollAreaRef}>
+        <div className="space-y-3">
           {messages.length > 0 ? (
             messages.map((msg) => (
-              <div key={msg.id} className="flex gap-3">
-                {/* Profile Picture */}
-                <div className="flex-shrink-0">
+              <div key={msg.id} className={`flex gap-2.5 ${msg.senderId === currentUserId ? 'flex-row-reverse' : ''}`}>
+                <div className="flex-shrink-0 self-end">
                   {msg.senderProfilePicture ? (
-                    <img 
-                      src={msg.senderProfilePicture} 
+                    <img
+                      src={msg.senderProfilePicture}
                       alt={msg.senderName}
-                      className="w-8 h-8 rounded-full object-cover"
+                      className="w-7 h-7 rounded-full object-cover"
                     />
                   ) : (
-                    <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center border border-white/20">
-                      <span className="text-xs font-medium text-white">
+                    <div className="w-7 h-7 rounded-full bg-[#1a73e8] flex items-center justify-center">
+                      <span className="text-[11px] font-semibold text-white">
                         {msg.senderName.charAt(0).toUpperCase()}
                       </span>
                     </div>
                   )}
                 </div>
-
-                {/* Message Content */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline gap-2 mb-1">
-                    <span className="text-sm font-medium text-white">
-                      {msg.senderName}
-                      {msg.senderId === currentUserId && " (You)"}
-                    </span>
-                    <span className="text-xs text-white/60">
-                      {formatTime(msg.timestamp)}
-                    </span>
-                  </div>
-                  <p className={`text-sm p-3 rounded-lg ${
-                    msg.isSystemMessage 
-                      ? "text-white/60 bg-white/10 italic" 
-                      : "text-white bg-white/10"
+                <div className={`max-w-[75%] ${msg.senderId === currentUserId ? 'items-end' : 'items-start'} flex flex-col gap-0.5`}>
+                  {msg.senderId !== currentUserId && (
+                    <span className="text-[11px] text-white/50 px-1">{msg.senderName}</span>
+                  )}
+                  <div className={`px-3 py-2 rounded-2xl text-sm leading-relaxed ${
+                    msg.isSystemMessage
+                      ? 'bg-white/8 text-white/50 italic text-xs rounded-lg'
+                      : msg.senderId === currentUserId
+                        ? 'bg-[#1a73e8] text-white rounded-br-sm'
+                        : 'bg-[#3c3c3c] text-white rounded-bl-sm'
                   }`}>
                     {msg.message}
-                  </p>
+                  </div>
+                  <span className="text-[10px] text-white/30 px-1">{formatTime(msg.timestamp)}</span>
                 </div>
               </div>
             ))
           ) : (
-            <div className="text-center py-8">
-              <p className="text-white/60 text-sm">
+            <div className="text-center py-12">
+              <p className="text-white/40 text-xs">
                 {isConnected ? "No messages yet" : "Connecting to chat..."}
               </p>
             </div>
@@ -121,23 +113,22 @@ export function ChatPanel({
         </div>
       </ScrollArea>
 
-      <div className="p-4 border-t border-white/20 bg-black">
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <Input
+      <div className="px-3 py-3 border-t border-white/10 shrink-0">
+        <form onSubmit={handleSubmit} className="flex gap-2 items-center">
+          <input
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder={isConnected ? "Type a message..." : "Connecting..."}
-            className="flex-1 bg-white/10 border-white/20 text-white placeholder:text-white/60"
+            placeholder={isConnected ? "Send a message..." : "Connecting..."}
+            className="flex-1 bg-[#3c3c3c] border-0 rounded-full px-4 py-2 text-sm text-white placeholder:text-white/40 outline-none focus:ring-1 focus:ring-white/20"
             disabled={!isConnected}
           />
-          <Button 
-            type="submit" 
-            size="sm" 
-            className="px-3 bg-white/10 hover:bg-white/20 text-white border-white/20"
+          <button
+            type="submit"
             disabled={!isConnected || !message.trim()}
+            className="w-9 h-9 rounded-full bg-[#1a73e8] flex items-center justify-center text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#1557b0] transition-colors shrink-0"
           >
             <Send className="w-4 h-4" />
-          </Button>
+          </button>
         </form>
       </div>
     </div>

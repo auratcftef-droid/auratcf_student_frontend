@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from "react"
 import Image from "next/image"
-import { Heart, MessageSquare, Share2, Send, User, Camera, Smile, MoreHorizontal, Home, Users, UserPlus, ShoppingCart, Bookmark, Flag, Star, ChevronDown, X, Verified, ThumbsUp } from "lucide-react"
+import { Heart, MessageSquare, Share2, Send, User, Camera, Smile, MoreHorizontal, Home, Bookmark, Search, Bell, Compass, Film, Verified, X } from "lucide-react"
 import dynamic from "next/dynamic"
 import { useLang } from "@/components/language-provider"
 import { useTheme } from "@/components/theme-provider"
@@ -114,6 +114,48 @@ export default function QuoiDeNeufPage() {
   const [userSharedPosts, setUserSharedPosts] = useState<Set<string>>(new Set())
   const [showEmojiPicker, setShowEmojiPicker] = useState<Record<string, boolean>>({})
   const emojiPickerRef = useRef<Record<string, HTMLDivElement | null>>({})
+  const [commentModalPost, setCommentModalPost] = useState<Post | null>(null)
+
+  // Search panel state
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<any[]>([])
+  const [searchLoading, setSearchLoading] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (searchOpen && searchInputRef.current) {
+      setTimeout(() => searchInputRef.current?.focus(), 300)
+    }
+    if (!searchOpen) {
+      setSearchQuery('')
+      setSearchResults([])
+    }
+  }, [searchOpen])
+
+  useEffect(() => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current)
+    if (!searchQuery.trim()) {
+      setSearchResults([])
+      setSearchLoading(false)
+      return
+    }
+    setSearchLoading(true)
+    searchTimeoutRef.current = setTimeout(async () => {
+      try {
+        const res = await apiClient.get(`/users/search?q=${encodeURIComponent(searchQuery)}&limit=8`)
+        const data = (res as any).data
+        const users = data?.users || data?.results || []
+        setSearchResults(users)
+      } catch {
+        setSearchResults([])
+      } finally {
+        setSearchLoading(false)
+      }
+    }, 400)
+    return () => { if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current) }
+  }, [searchQuery])
 
   // Utility function to normalize image URLs - works in both dev and production
   const normalizeImageUrl = (url: string | null | undefined): string => {
@@ -472,159 +514,134 @@ export default function QuoiDeNeufPage() {
 
   const shown = posts
 
+  const navItems = [
+    { icon: Home, label: t('Accueil', 'Home'), href: '/quoi-de-neuf', active: true, action: null },
+    { icon: Search, label: t('Rechercher', 'Search'), href: '#', active: false, action: () => setSearchOpen(true) },
+    { icon: Compass, label: t('Explorer', 'Explore'), href: '#', active: false, action: null },
+    { icon: Film, label: t('Reels', 'Reels'), href: '#', active: false, action: null },
+    { icon: Bell, label: t('Notifications', 'Notifications'), href: '#', active: false, action: null },
+  ]
+
   return (
-    <div className="min-h-screen bg-background-light dark:bg-background-dark font-display text-text-light dark:text-text-dark">
+    <div className="min-h-screen bg-white dark:bg-black text-black dark:text-white">
       <SiteHeader />
-      
-      <div className="w-full mx-auto px-4 lg:px-8">
-        <div className="grid grid-cols-12 gap-8 py-8">
-          {/* Left Sidebar */}
-          <aside className="col-span-12 lg:col-span-3 sticky top-8 h-max">
-            <div className="flex flex-col gap-6">
-              {/* User Profile */}
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <div 
-                    className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-12" 
-                    style={{
-                      backgroundImage: `url("${getUserProfilePicture()}")`
-                    }}
-                  />
-                  {userStatus === 'ONLINE' && (
-                    <div className="absolute bottom-0 right-0 size-3 bg-primary rounded-full border-2 border-background-light dark:border-background-dark"></div>
-                  )}
-                </div>
-                <div className="flex flex-col">
-                  <h1 className="text-text-light dark:text-text-dark text-base font-bold leading-normal">
-                    {getUserDisplayName()}
-                  </h1>
-                  <p className={`text-sm font-medium leading-normal ${
-                    userStatus === 'ONLINE' ? 'text-[#06f957] dark:text-[#06f957]' : 'text-text-muted-light dark:text-text-muted-dark'
-                  }`}>
-                    {userStatus === 'ONLINE' ? t('En ligne', 'Online') : t('Hors ligne', 'Offline')}
-                  </p>
-                </div>
-              </div>
 
-              {/* Navigation */}
-              <nav className="flex flex-col gap-2">
-                <a className="flex items-center gap-4 px-4 py-3 rounded-lg bg-primary/20 dark:bg-primary/30" href="/quoi-de-neuf">
-                  <Home className="h-5 w-5 text-primary" />
-                  <p className="text-primary text-sm font-bold leading-normal">{t("Accueil", "Home")}</p>
-                </a>
-                <a className="flex items-center gap-4 px-4 py-3 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" href="#">
-                  <User className="h-5 w-5 text-text-muted-light dark:text-text-muted-dark" />
-                  <p className="text-text-light dark:text-text-dark text-sm font-medium leading-normal">{t("Mon Profil", "My Profile")}</p>
-                </a>
-                <a className="flex items-center gap-4 px-4 py-3 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" href="#">
-                  <Users className="h-5 w-5 text-text-muted-light dark:text-text-muted-dark" />
-                  <p className="text-text-light dark:text-text-dark text-sm font-medium leading-normal">{t("Amis", "Friends")}</p>
-                </a>
-                <a className="flex items-center gap-4 px-4 py-3 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" href="#">
-                  <UserPlus className="h-5 w-5 text-text-muted-light dark:text-text-muted-dark" />
-                  <p className="text-text-light dark:text-text-dark text-sm font-medium leading-normal">{t("Groupes", "Groups")}</p>
-                </a>
-                <a 
-                  className="flex items-center gap-4 px-4 py-3 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" 
-                  href="/messages"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    window.location.href = '/messages'
-                  }}
-                >
-                  <MessageSquare className="h-5 w-5 text-text-muted-light dark:text-text-muted-dark" />
-                  <p className="text-text-light dark:text-text-dark text-sm font-medium leading-normal">{t("Messages", "Messages")}</p>
-                </a>
-                <a className="flex items-center gap-4 px-4 py-3 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" href="#">
-                  <Star className="h-5 w-5 text-text-muted-light dark:text-text-muted-dark" />
-                  <p className="text-text-light dark:text-text-dark text-sm font-medium leading-normal">{t("Paramètres", "Settings")}</p>
-                </a>
-              </nav>
+      <div className="flex min-h-screen pt-16">
+
+        {/* Left Sidebar - Instagram style: icon-only by default, expands on hover */}
+        <aside className="group/sidebar hidden lg:flex flex-col justify-center fixed left-0 top-16 bottom-0 w-[72px] hover:w-[240px] border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black px-3 py-6 z-40 transition-[width] duration-300 ease-in-out overflow-hidden">
+
+          <nav className="flex flex-col gap-1 mb-2">
+            {navItems.map(({ icon: Icon, label, href, active, action }) => (
+              <a
+                key={label}
+                href={action ? undefined : href}
+                onClick={action ? (e) => { e.preventDefault(); action() } : undefined}
+                className={`group flex items-center gap-4 px-3 py-2.5 rounded-xl transition-all duration-200 ease-out cursor-pointer
+                  ${active
+                    ? 'font-bold bg-zinc-100 dark:bg-zinc-900'
+                    : 'font-normal hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                  }`}
+              >
+                <Icon className="h-6 w-6 flex-shrink-0 text-black dark:text-white transition-transform duration-200 ease-out group-hover:scale-110" strokeWidth={active ? 2.5 : 1.75} />
+                <span className="opacity-0 group-hover/sidebar:opacity-100 whitespace-nowrap text-[15px] text-black dark:text-white transition-opacity duration-200">{label}</span>
+              </a>
+            ))}
+          </nav>
+
+          {/* Profile row at bottom - icon only collapsed, label visible when expanded */}
+          <a href="/profil" className="group/profile flex items-center gap-4 px-3 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all duration-200 ease-out cursor-pointer">
+            <div className="relative flex-shrink-0">
+              <div
+                className="w-6 h-6 rounded-full bg-cover bg-center bg-no-repeat border border-zinc-200 dark:border-zinc-700 transition-transform duration-200 ease-out group-hover/profile:scale-110"
+                style={{ backgroundImage: `url("${getUserProfilePicture()}")` }}
+              />
+              {userStatus === 'ONLINE' && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-[#2ECC71] rounded-full border-2 border-white dark:border-black" />
+              )}
             </div>
-          </aside>
+            <span className="opacity-0 group-hover/sidebar:opacity-100 whitespace-nowrap text-[15px] font-semibold text-black dark:text-white transition-opacity duration-200">{t('Profil', 'Profile')}</span>
+          </a>
+        </aside>
 
-          {/* Main Feed */}
-          <main className="col-span-12 lg:col-span-6 flex flex-col gap-8 lg:pr-[20%]">
-            {/* Post Composer */}
-            <div className="glass-card rounded-xl p-4">
-              <div className="flex items-start gap-4">
-                <div 
-                  className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 shrink-0" 
-                  style={{
-                    backgroundImage: `url("${getUserProfilePicture()}")`
-                  }}
+        {/* Main Feed */}
+        <main className="flex-1 lg:ml-[72px] xl:ml-[240px] xl:mr-[340px] flex justify-center py-8 px-4">
+          <div className="w-full max-w-[614px]">
+
+            {/* Post Composer - Instagram style */}
+            <div className="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 mb-6 bg-white dark:bg-black">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-10 h-10 rounded-full bg-cover bg-center bg-no-repeat flex-shrink-0"
+                  style={{ backgroundImage: `url("${getUserProfilePicture()}")` }}
                 />
-                <div className="flex-1">
-                  <textarea
-                    className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-lg bg-transparent text-text-light dark:text-text-dark focus:outline-0 focus:ring-0 border-0 p-0 placeholder:text-text-muted-light dark:placeholder:text-text-muted-dark text-base font-normal leading-normal"
-                    placeholder={t("Partagez quelque chose avec la communauté...", "Share something with the community...")}
-                    rows={2}
-                    value={newPostContent}
-                    onChange={(e) => setNewPostContent(e.target.value)}
-                    onClick={() => setShowCreatePost(true)}
-                  />
-                  <div className="flex items-center gap-4 justify-between pt-3">
-                    <div className="flex items-center gap-1">
-                      <button className="flex items-center justify-center p-2 rounded-full hover:bg-primary/20 dark:hover:bg-primary/30 transition-colors">
-                        <Camera className="h-5 w-5 text-primary" />
-                      </button>
-                      <button className="flex items-center justify-center p-2 rounded-full hover:bg-primary/20 dark:hover:bg-primary/30 transition-colors">
-                        <Smile className="h-5 w-5 text-primary" />
-                      </button>
-                    </div>
-                    <button
-                      onClick={handleCreatePost}
-                      disabled={!newPostTitle.trim() || !newPostContent.trim()}
-                      className="min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-6 bg-primary text-background-light dark:text-text-light text-sm font-bold leading-normal disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <span className="truncate">{t("Publier", "Publish")}</span>
-                    </button>
-                  </div>
-                </div>
+                <button
+                  onClick={() => setShowCreatePost(true)}
+                  className="flex-1 text-left text-base text-zinc-400 dark:text-zinc-500 py-2.5 px-4 rounded-full border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
+                >
+                  {t("Partagez quelque chose avec la communauté...", "Share something with the community...")}
+                </button>
+                <button className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
+                  <Camera className="h-5 w-5 text-zinc-500" />
+                </button>
               </div>
             </div>
 
             {/* Create Post Modal */}
             {showCreatePost && (
-              <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                <div className="glass-card rounded-xl p-6 w-full max-w-md">
-                  <h3 className="text-lg font-semibold mb-4">{t("Créer un post", "Create a post")}</h3>
-                  <div className="space-y-4">
+              <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+                <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+                  <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-700">
+                    <h3 className="text-base font-semibold text-black dark:text-white">{t("Créer un post", "Create a post")}</h3>
+                    <button onClick={() => setShowCreatePost(false)} className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
+                      <MoreHorizontal className="h-5 w-5 text-zinc-500" />
+                    </button>
+                  </div>
+                  <div className="p-5 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-10 h-10 rounded-full bg-cover bg-center bg-no-repeat flex-shrink-0"
+                        style={{ backgroundImage: `url("${getUserProfilePicture()}")` }}
+                      />
+                      <span className="font-semibold text-sm text-black dark:text-white">{getUserDisplayName()}</span>
+                    </div>
                     <input
                       type="text"
                       placeholder={t("Titre du post", "Post title")}
                       value={newPostTitle}
                       onChange={(e) => setNewPostTitle(e.target.value)}
-                      className="w-full px-3 py-2 border border-white/20 dark:border-white/10 rounded-lg bg-transparent text-text-light dark:text-text-dark"
+                      className="w-full text-sm text-black dark:text-white bg-transparent border-b border-zinc-200 dark:border-zinc-700 pb-2 focus:outline-none focus:border-zinc-400 placeholder:text-zinc-400"
                     />
                     <textarea
-                      placeholder={t("Contenu du post", "Post content")}
+                      placeholder={t("Quoi de neuf ?", "What's new?")}
                       value={newPostContent}
                       onChange={(e) => setNewPostContent(e.target.value)}
-                      className="w-full px-3 py-2 border border-white/20 dark:border-white/10 rounded-lg bg-transparent text-text-light dark:text-text-dark min-h-[100px] resize-none"
+                      className="w-full text-sm text-black dark:text-white bg-transparent focus:outline-none placeholder:text-zinc-400 min-h-[120px] resize-none"
                     />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => setShowCreatePost(false)}
-                        className="px-4 py-2 rounded-lg border border-white/20 dark:border-white/10 text-text-light dark:text-text-dark"
-                      >
-                        {t("Annuler", "Cancel")}
+                  </div>
+                  <div className="flex items-center justify-between px-5 py-4 border-t border-zinc-200 dark:border-zinc-700">
+                    <div className="flex items-center gap-2">
+                      <button className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
+                        <Camera className="h-5 w-5 text-zinc-500" />
                       </button>
-                      <button
-                        onClick={handleCreatePost}
-                        disabled={!newPostTitle.trim() || !newPostContent.trim()}
-                        className="px-4 py-2 rounded-full bg-primary text-background-light dark:text-text-light text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {t("Publier", "Publish")}
+                      <button className="p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
+                        <Smile className="h-5 w-5 text-zinc-500" />
                       </button>
                     </div>
+                    <button
+                      onClick={handleCreatePost}
+                      disabled={!newPostTitle.trim() || !newPostContent.trim()}
+                      className="px-5 py-1.5 rounded-full bg-[#2ECC71] hover:bg-[#27AE60] text-white text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {t("Publier", "Share")}
+                    </button>
                   </div>
                 </div>
               </div>
             )}
 
             {/* Posts Feed */}
-            <div className="space-y-6">
+            <div className="space-y-0 divide-y divide-zinc-100 dark:divide-zinc-800">
               {loading ? (
                 <>
                   <SkeletonCard />
@@ -635,212 +652,480 @@ export default function QuoiDeNeufPage() {
                 <EmptyState />
               ) : (
                 shown.map((p) => (
-                  <article key={p.id} className="glass-card rounded-xl overflow-hidden">
+                  <article key={p.id} className="py-8">
                     {/* Post Header */}
-                    <div className="p-5">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div 
-                          className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" 
-                          style={{
-                            backgroundImage: `url("${p.avatar || getComprehensiveProfilePictureUrl('', '')}")`
-                          }}
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className="w-10 h-10 rounded-full bg-cover bg-center bg-no-repeat border border-zinc-200 dark:border-zinc-700"
+                          style={{ backgroundImage: `url("${p.avatar || getComprehensiveProfilePictureUrl('', '')}")` }}
                         />
-                        <div className="flex flex-col">
-                          <div className="flex items-center gap-1.5">
-                            <p className="text-text-light dark:text-text-dark text-base font-bold leading-normal">{p.author}</p>
-                            {p.verified && (
-                              <Verified className="h-4 w-4 text-primary" />
-                            )}
+                        <div>
+                          <div className="flex items-center gap-1">
+                            <span className="text-[15px] font-semibold text-black dark:text-white leading-none">{p.author}</span>
+                            {p.verified && <Verified className="h-3.5 w-3.5 text-[#2ECC71]" />}
                             {p.role && (
-                              <span className="text-xs font-semibold bg-primary/20 text-primary px-2 py-0.5 rounded-full">
-                                {p.role === 'Admin' ? t('Modérateur', 'Moderator') : p.role}
+                              <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                                &nbsp;&bull;&nbsp;{p.role === 'Admin' ? t('Modérateur', 'Moderator') : 'Manager'}
                               </span>
                             )}
                           </div>
-                          <p className="text-text-muted-light dark:text-text-muted-dark text-sm font-normal leading-normal">{p.time}</p>
+                          <span className="text-xs text-zinc-400">{p.time}</span>
                         </div>
                       </div>
-
-                      {/* Post Content */}
-                      {p.title && (
-                        <h2 className="text-[#06f957] dark:text-[#06f957] text-xl font-bold leading-tight tracking-tight mb-2">{p.title}</h2>
-                      )}
-                      <p className="text-text-light dark:text-text-dark text-base font-normal leading-normal mb-4">
-                        {p.preview || p.content}
-                      </p>
+                      <button className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors">
+                        <MoreHorizontal className="h-5 w-5 text-zinc-500" />
+                      </button>
                     </div>
 
                     {/* Post Media */}
                     {p.media && (
-                      <div className="w-full bg-center bg-no-repeat aspect-video bg-cover" style={{
-                        backgroundImage: `url("${p.media}")`
-                      }} />
+                      <div
+                        className="w-full aspect-square bg-cover bg-center bg-no-repeat rounded mb-3 bg-zinc-100 dark:bg-zinc-800"
+                        style={{ backgroundImage: `url("${p.media}")` }}
+                      />
                     )}
 
-                    {/* Post Actions */}
-                    <div className="p-5">
-                      <div className="flex items-center justify-between text-text-muted-light dark:text-text-muted-dark">
-                        <div className="flex items-center gap-6">
-                          <button
-                            onClick={() => handleLike(p.id)}
-                            className="flex items-center gap-2 group"
-                          >
-                            <Heart className={`h-6 w-6 transition-colors ${
-                              userLikedPosts.has(p.id)
-                                ? 'text-primary fill-primary'
-                                : 'group-hover:text-primary'
-                            }`} style={{ fontVariationSettings: userLikedPosts.has(p.id) ? "'FILL' 1" : "'FILL' 0" }} />
-                            <p className={`font-bold leading-normal tracking-wide text-sm ${
-                              userLikedPosts.has(p.id) ? 'text-primary' : ''
-                            }`}>{p.likes}</p>
-                          </button>
-                          <button
-                            onClick={() => handleToggleComments(p.id)}
-                            className="flex items-center gap-2 group"
-                          >
-                            <MessageSquare className="h-6 w-6 group-hover:text-text-light dark:group-hover:text-text-dark transition-colors" />
-                            <p className="font-bold leading-normal tracking-wide text-sm">{p.comments}</p>
-                          </button>
-                          <button
-                            onClick={() => handleShare(p.id)}
-                            className="flex items-center gap-2 group"
-                          >
-                            <Share2 className="h-6 w-6 group-hover:text-text-light dark:group-hover:text-text-dark transition-colors" />
-                            <p className="font-bold leading-normal tracking-wide text-sm">{p.shares}</p>
-                          </button>
-                        </div>
+                    {/* Post Actions - Instagram style */}
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-5">
+                        <button
+                          onClick={() => handleLike(p.id)}
+                          className="group transition-transform active:scale-90"
+                        >
+                          <Heart className={`h-7 w-7 transition-colors ${
+                            userLikedPosts.has(p.id)
+                              ? 'text-red-500 fill-red-500'
+                              : 'text-black dark:text-white group-hover:text-zinc-500'
+                          }`} />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setCommentModalPost(p)
+                            if (!loadedComments[p.id]) handleToggleComments(p.id)
+                          }}
+                          className="group"
+                        >
+                          <MessageSquare className="h-7 w-7 text-black dark:text-white group-hover:text-zinc-500 transition-colors" />
+                        </button>
+                        <button
+                          onClick={() => handleShare(p.id)}
+                          className="group"
+                        >
+                          <Share2 className="h-7 w-7 text-black dark:text-white group-hover:text-zinc-500 transition-colors" />
+                        </button>
                       </div>
-
-                      {/* Comment Section - Only show when expanded */}
-                      {expandedComments.has(p.id) && (
-                        <>
-                          <div className="border-t border-white/20 dark:border-white/10 my-4"></div>
-                          
-                          {/* Comment Input */}
-                          <div className="flex w-full flex-row items-start justify-start gap-3 mb-4">
-                            <div 
-                              className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" 
-                              style={{
-                                backgroundImage: `url("${getUserProfilePicture()}")`
-                              }}
-                            />
-                            <div className="flex-1">
-                              <div className="relative">
-                                <input
-                                  type="text"
-                                  placeholder={t("Écrivez un commentaire...", "Write a comment...")}
-                                  value={commentText[p.id] || ''}
-                                  onChange={(e) => setCommentText({ ...commentText, [p.id]: e.target.value })}
-                                  onKeyPress={(e) => {
-                                    if (e.key === 'Enter' && commentText[p.id]?.trim()) {
-                                      handleAddComment(p.id)
-                                    }
-                                  }}
-                                  className="w-full px-4 py-2 rounded-full bg-white/40 dark:bg-black/20 border border-white/20 dark:border-white/10 text-text-light dark:text-text-dark text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                                />
-                                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                                  <button
-                                    onClick={() => setShowEmojiPicker({ ...showEmojiPicker, [p.id]: !showEmojiPicker[p.id] })}
-                                    className="p-1.5 rounded-full hover:bg-primary/20 dark:hover:bg-primary/30 transition-colors"
-                                  >
-                                    <Smile className="h-4 w-4 text-text-muted-light dark:text-text-muted-dark" />
-                                  </button>
-                                  {showEmojiPicker[p.id] && (
-                                    <div ref={(el) => { emojiPickerRef.current[p.id] = el }} className="absolute bottom-full right-0 mb-2 z-50">
-                                      <EmojiPicker
-                                        onEmojiClick={(emojiData) => {
-                                          setCommentText({ ...commentText, [p.id]: (commentText[p.id] || '') + emojiData.emoji })
-                                          setShowEmojiPicker({ ...showEmojiPicker, [p.id]: false })
-                                        }}
-                                        theme={theme === 'dark' ? 'dark' as any : 'light' as any}
-                                        width={320}
-                                        height={400}
-                                      />
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Comments List */}
-                          <div className="flex w-full flex-col gap-4">
-                            {loadedComments[p.id] && loadedComments[p.id].length > 0 ? (
-                              loadedComments[p.id].map((comment) => (
-                                <div key={comment.id} className="flex w-full flex-row items-start justify-start gap-3">
-                                  <div 
-                                    className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" 
-                                    style={{
-                                      backgroundImage: `url("${comment.avatar || getComprehensiveProfilePictureUrl('', '')}")`
-                                    }}
-                                  />
-                                  <div className="flex h-full flex-1 flex-col items-start justify-start">
-                                    <div className="flex w-full flex-row items-center justify-start gap-x-3">
-                                      <p className="text-text-light dark:text-text-dark text-sm font-bold leading-normal">{comment.author}</p>
-                                      <p className="text-text-muted-light dark:text-text-muted-dark text-xs font-normal leading-normal">
-                                        {formatTimeAgo(comment.createdAt)}
-                                      </p>
-                                    </div>
-                                    <p className="text-text-light dark:text-text-dark text-sm font-normal leading-normal mt-0.5">{comment.content}</p>
-                                    <div className="flex w-full flex-row items-center justify-start gap-4 pt-2">
-                                      <button className="flex items-center gap-1.5 group">
-                                        <ThumbsUp className="h-5 w-5 text-text-muted-light dark:text-text-muted-dark group-hover:text-primary transition-colors" />
-                                        <p className="text-text-muted-light dark:text-text-muted-dark text-sm font-medium leading-normal group-hover:text-primary transition-colors">
-                                          {comment.likes || 0}
-                                        </p>
-                                      </button>
-                                    </div>
-                                  </div>
-                                </div>
-                              ))
-                            ) : (
-                              <div className="text-center py-4 text-sm text-text-muted-light dark:text-text-muted-dark">
-                                {t("Aucun commentaire", "No comments yet")}
-                              </div>
-                            )}
-                          </div>
-                        </>
-                      )}
+                      <button>
+                        <Bookmark className="h-7 w-7 text-black dark:text-white hover:text-zinc-500 transition-colors" />
+                      </button>
                     </div>
+
+                    {/* Like count */}
+                    {p.likes > 0 && (
+                      <p className="text-[15px] font-semibold text-black dark:text-white mb-1.5">{p.likes.toLocaleString()} {t('j\'aime', 'likes')}</p>
+                    )}
+
+                    {/* Post text content */}
+                    <div className="text-[15px] text-black dark:text-white leading-snug">
+                      <span className="font-semibold mr-1.5">{p.author}</span>
+                      {p.title && <span className="text-[#2ECC71] font-semibold mr-1.5">{p.title} </span>}
+                      <span className="text-zinc-700 dark:text-zinc-300">{p.preview || p.content}</span>
+                    </div>
+
+                    {/* Comments count link - opens modal */}
+                    {p.comments > 0 && (
+                      <button
+                        onClick={() => {
+                          setCommentModalPost(p)
+                          if (!loadedComments[p.id]) handleToggleComments(p.id)
+                        }}
+                        className="text-[14px] text-zinc-400 mt-1.5 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors block"
+                      >
+                        {t(`Voir les ${p.comments} commentaires`, `View all ${p.comments} comments`)}
+                      </button>
+                    )}
+
+                    {/* Timestamp */}
+                    <p className="text-[10px] uppercase text-zinc-400 mt-2 tracking-wider">{p.time}</p>
                   </article>
                 ))
               )}
             </div>
-          </main>
+          </div>
+        </main>
 
-          {/* Right Sidebar */}
-          <aside className="col-span-12 lg:col-span-3 sticky top-8 h-max flex-col gap-6 hidden lg:flex">
-            {/* Birthdays Card */}
-            <div className="glass-card rounded-xl p-5 w-full">
-              <h3 className="text-[#06f957] dark:text-[#06f957] text-lg font-bold mb-4">{t("Anniversaires", "Birthdays")}</h3>
-              <div className="flex flex-col gap-4">
-                <div className="text-center py-4 text-sm text-text-muted-light dark:text-text-muted-dark">
-                  {t("Aucune activité", "No activity")}
-                </div>
+        {/* Right Sidebar - Instagram style */}
+        <aside className="hidden xl:flex flex-col fixed right-0 top-16 bottom-0 w-[340px] px-8 pt-14 pb-8 overflow-y-auto">
+          {/* Logged-in User */}
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <div
+                  className="w-11 h-11 rounded-full bg-cover bg-center bg-no-repeat border border-zinc-200 dark:border-zinc-700"
+                  style={{ backgroundImage: `url("${getUserProfilePicture()}")` }}
+                />
+                {userStatus === 'ONLINE' && (
+                  <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-[#2ECC71] rounded-full border-2 border-white dark:border-black" />
+                )}
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-black dark:text-white leading-none">{getUserDisplayName()}</p>
+                <p className={`text-xs mt-0.5 ${userStatus === 'ONLINE' ? 'text-[#2ECC71]' : 'text-zinc-400'}`}>
+                  {userStatus === 'ONLINE' ? t('En ligne', 'Online') : t('Hors ligne', 'Offline')}
+                </p>
               </div>
             </div>
+          </div>
 
-            {/* Latest Activity */}
-            <div className="glass-card rounded-xl p-5 w-full">
-              <h3 className="text-[#06f957] dark:text-[#06f957] text-lg font-bold mb-4">{t("Activité Récente", "Recent Activity")}</h3>
-              <div className="flex flex-col gap-4">
-                <div className="text-center py-4 text-sm text-text-muted-light dark:text-text-muted-dark">
-                  {t("Aucune activité", "No activity")}
-                </div>
-              </div>
-            </div>
+          {/* Suggested */}
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">{t("Suggestions", "Suggested")}</span>
+            <button className="text-xs font-semibold text-black dark:text-white hover:text-zinc-500 transition-colors">{t("Voir tout", "See all")}</button>
+          </div>
 
-            {/* Active Friends */}
-            <div className="glass-card rounded-xl p-5 w-full">
-              <h3 className="text-[#06f957] dark:text-[#06f957] text-lg font-bold mb-4">{t("Amis Actifs", "Active Friends")}</h3>
-              <div className="flex flex-col gap-4">
-                <div className="text-center py-4 text-sm text-text-muted-light dark:text-text-muted-dark">
-                  {t("Aucune activité", "No activity")}
+          <div className="space-y-4">
+            {[
+              { name: t("Formateur TCF", "TCF Trainer"), label: t("Suggéré", "Suggested for you") },
+              { name: t("Expert TEF", "TEF Expert"), label: t("Suggéré", "Suggested for you") },
+              { name: t("Coach DELF", "DELF Coach"), label: t("Suggéré", "Suggested for you") },
+            ].map((s) => (
+              <div key={s.name} className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-zinc-200 dark:bg-zinc-700 flex items-center justify-center">
+                    <User className="h-4 w-4 text-zinc-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-black dark:text-white leading-none">{s.name}</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">{s.label}</p>
+                  </div>
                 </div>
+                <button className="text-xs font-semibold text-[#2ECC71] hover:text-[#27AE60] transition-colors">{t("Suivre", "Follow")}</button>
               </div>
-            </div>
-          </aside>
+            ))}
+          </div>
+
+          <div className="mt-8 text-[11px] text-zinc-400 leading-relaxed space-y-2">
+            <p className="flex flex-wrap gap-x-1">
+              <a href="#" className="hover:underline">A propos</a>
+              <a href="#" className="hover:underline">Aide</a>
+              <a href="#" className="hover:underline">Presse</a>
+              <a href="#" className="hover:underline">API</a>
+              <a href="#" className="hover:underline">Confidentialite</a>
+              <a href="#" className="hover:underline">Conditions</a>
+            </p>
+            <p>&copy; 2026 AURA CM</p>
+          </div>
+        </aside>
+
+      {/* Instagram-style Search Panel */}
+      <div
+        className={`fixed left-0 top-16 bottom-0 z-[60] w-[420px] bg-white dark:bg-[#1a1a1a] border-r border-zinc-200 dark:border-zinc-800 flex flex-col shadow-2xl transition-transform duration-300 ease-in-out ${
+          searchOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Header */}
+        <div className="px-6 pt-8 pb-5">
+          <h2 className="text-2xl font-bold text-black dark:text-white mb-5">{t('Rechercher', 'Search')}</h2>
+
+          {/* Search Input - Instagram style */}
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder={t('Rechercher...', 'Search...')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-10 py-3 bg-zinc-100 dark:bg-zinc-800 rounded-xl text-[15px] text-black dark:text-white placeholder:text-zinc-400 focus:outline-none transition-colors"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 bg-zinc-400 dark:bg-zinc-500 rounded-full flex items-center justify-center"
+              >
+                <X className="h-3 w-3 text-white" />
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Results */}
+        <div className="flex-1 overflow-y-auto px-4">
+          {/* Loading skeletons */}
+          {searchLoading && (
+            <div className="space-y-4 pt-2">
+              {[1,2,3,4,5].map((i) => (
+                <div key={i} className="flex items-center gap-3 px-2 py-1 animate-pulse">
+                  <div className="w-11 h-11 rounded-full bg-zinc-200 dark:bg-zinc-700 flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-32 bg-zinc-200 dark:bg-zinc-700 rounded-full" />
+                    <div className="h-3 w-48 bg-zinc-100 dark:bg-zinc-800 rounded-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Results list */}
+          {!searchLoading && searchResults.length > 0 && (
+            <div className="space-y-1 pt-2">
+              {searchResults.map((u: any, i) => (
+                <div
+                  key={u.id || i}
+                  className="flex items-center gap-3 px-2 py-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                >
+                  <div
+                    className="w-11 h-11 rounded-full bg-cover bg-center bg-no-repeat bg-zinc-200 dark:bg-zinc-700 flex-shrink-0 border border-zinc-200 dark:border-zinc-700"
+                    style={{ backgroundImage: u.profileImage || u.profilePicture ? `url("${u.profileImage || u.profilePicture}")` : 'none' }}
+                  >
+                    {!u.profileImage && !u.profilePicture && (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <User className="h-5 w-5 text-zinc-400" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1">
+                      <p className="text-sm font-semibold text-black dark:text-white truncate">
+                        {u.firstName && u.lastName ? `${u.firstName} ${u.lastName}` : u.username || u.email}
+                      </p>
+                      {u.verified && <Verified className="h-3.5 w-3.5 text-[#2ECC71] flex-shrink-0" />}
+                    </div>
+                    <p className="text-xs text-zinc-400 truncate">
+                      {u.role === 'JUNIOR_MANAGER' || u.role === 'SENIOR_MANAGER' ? t('Formateur', 'Trainer') : u.role === 'ADMIN' ? t('Admin', 'Admin') : t('Etudiant', 'Student')}
+                      {u.followersCount ? ` · ${u.followersCount.toLocaleString()} ${t('abonnés', 'followers')}` : ''}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Empty state */}
+          {!searchLoading && searchQuery.trim() && searchResults.length === 0 && (
+            <div className="flex flex-col items-center justify-center pt-16 text-center">
+              <div className="w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center mb-4">
+                <Search className="h-7 w-7 text-zinc-400" />
+              </div>
+              <p className="text-sm font-semibold text-black dark:text-white mb-1">{t('Aucun résultat', 'No results found')}</p>
+              <p className="text-xs text-zinc-400">{t(`Aucun résultat pour "${searchQuery}"`, `No results for "${searchQuery}"`)}</p>
+            </div>
+          )}
+
+          {/* Default: no query */}
+          {!searchLoading && !searchQuery.trim() && (
+            <div className="pt-4">
+              <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider px-2 mb-3">{t('Récent', 'Recent')}</p>
+              <p className="text-sm text-zinc-400 px-2">{t('Aucune recherche récente.', 'No recent searches.')}</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Backdrop when search is open */}
+      {searchOpen && (
+        <div
+          className="fixed inset-0 z-40"
+          onClick={() => setSearchOpen(false)}
+        />
+      )}
+
+      {/* Instagram-style Comment Modal */}
+      {commentModalPost && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85" onClick={() => setCommentModalPost(null)}>
+          <div
+            className="relative flex w-[1170px] h-[85vh] max-h-[900px] bg-white dark:bg-black overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+
+            {/* Left: Post image / content */}
+            <div className="w-[55%] flex-shrink-0 bg-black flex items-center justify-center overflow-hidden">
+              {commentModalPost.media ? (
+                <div
+                  className="w-full h-full bg-cover bg-center bg-no-repeat"
+                  style={{ backgroundImage: `url("${commentModalPost.media}")` }}
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center w-full h-full gap-5 px-16">
+                  <div
+                    className="w-20 h-20 rounded-full bg-cover bg-center bg-no-repeat border-2 border-white/20"
+                    style={{ backgroundImage: `url("${commentModalPost.avatar || getComprehensiveProfilePictureUrl('', '')}")` }}
+                  />
+                  <p className="text-white text-lg font-bold text-center">{commentModalPost.author}</p>
+                  {commentModalPost.title && <p className="text-[#2ECC71] text-xl font-bold text-center">{commentModalPost.title}</p>}
+                  <p className="text-white/80 text-base text-center leading-relaxed max-w-md">{commentModalPost.preview || commentModalPost.content}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Right: Comments */}
+            <div className="flex-1 flex flex-col bg-white dark:bg-black border-l border-zinc-200 dark:border-zinc-800 min-w-[380px]">
+              {/* Header */}
+              <div className="flex items-center gap-3 px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
+                <div
+                  className="w-8 h-8 rounded-full bg-cover bg-center bg-no-repeat flex-shrink-0 border border-zinc-200 dark:border-zinc-700"
+                  style={{ backgroundImage: `url("${commentModalPost.avatar || getComprehensiveProfilePictureUrl('', '')}")` }}
+                />
+                <span className="text-sm font-semibold text-black dark:text-white">{commentModalPost.author}</span>
+                {commentModalPost.verified && <Verified className="h-3.5 w-3.5 text-[#2ECC71]" />}
+                <button
+                  onClick={() => setCommentModalPost(null)}
+                  className="ml-auto p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full transition-colors"
+                >
+                  <X className="h-5 w-5 text-zinc-400" />
+                </button>
+              </div>
+
+              {/* Caption as first comment */}
+              <div className="px-5 py-3">
+                <div className="flex gap-3">
+                  <div
+                    className="w-8 h-8 rounded-full bg-cover bg-center bg-no-repeat flex-shrink-0 border border-zinc-200 dark:border-zinc-700"
+                    style={{ backgroundImage: `url("${commentModalPost.avatar || getComprehensiveProfilePictureUrl('', '')}")` }}
+                  />
+                  <div className="flex-1">
+                    <p className="text-sm text-black dark:text-white leading-snug">
+                      <span className="font-semibold mr-1.5">{commentModalPost.author}</span>
+                      {commentModalPost.title && <span className="text-[#2ECC71] font-semibold mr-1.5">{commentModalPost.title} </span>}
+                      <span className="text-zinc-700 dark:text-zinc-300">{commentModalPost.preview || commentModalPost.content}</span>
+                    </p>
+                    <p className="text-[11px] text-zinc-400 mt-1">{commentModalPost.time}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="border-t border-zinc-100 dark:border-zinc-800 mx-5" />
+
+              {/* Comments list */}
+              <div className="flex-1 overflow-y-auto px-5 py-3 space-y-4">
+                {loadedComments[commentModalPost.id] && loadedComments[commentModalPost.id].length > 0 ? (
+                  loadedComments[commentModalPost.id].map((comment) => (
+                    <div key={comment.id} className="flex gap-3">
+                      <div
+                        className="w-8 h-8 rounded-full bg-cover bg-center bg-no-repeat flex-shrink-0 bg-zinc-200 dark:bg-zinc-700 border border-zinc-200 dark:border-zinc-700"
+                        style={{ backgroundImage: comment.avatar ? `url("${comment.avatar}")` : 'none' }}
+                      />
+                      <div className="flex-1">
+                        <p className="text-sm text-black dark:text-white leading-snug">
+                          <span className="font-semibold mr-1.5">{comment.author}</span>
+                          <span className="text-zinc-700 dark:text-zinc-300">{comment.content}</span>
+                        </p>
+                        <div className="flex items-center gap-3 mt-1">
+                          <span className="text-[11px] text-zinc-400">{formatTimeAgo(comment.createdAt)}</span>
+                          {(comment.likes || 0) > 0 && (
+                            <span className="text-[11px] text-zinc-400 font-semibold">{comment.likes} {t('j\'aime', 'likes')}</span>
+                          )}
+                          <button className="text-[11px] text-zinc-400 font-semibold hover:text-zinc-600 transition-colors">{t('Répondre', 'Reply')}</button>
+                        </div>
+                      </div>
+                      <button className="self-start mt-1">
+                        <Heart className="h-3.5 w-3.5 text-zinc-300 hover:text-red-500 transition-colors" />
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-full text-center pt-8">
+                    <p className="text-lg font-bold text-black dark:text-white mb-1">{t('Aucun commentaire', 'No comments yet')}</p>
+                    <p className="text-sm text-zinc-400">{t('Soyez le premier à commenter.', 'Be the first to comment.')}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Actions row */}
+              <div className="px-5 pt-3 pb-2 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center gap-4 mb-2">
+                  <button onClick={() => handleLike(commentModalPost.id)} className="group transition-transform active:scale-90">
+                    <Heart className={`h-6 w-6 transition-colors ${userLikedPosts.has(commentModalPost.id) ? 'text-red-500 fill-red-500' : 'text-black dark:text-white group-hover:text-zinc-500'}`} />
+                  </button>
+                  <MessageSquare className="h-6 w-6 text-black dark:text-white" />
+                  <button onClick={() => handleShare(commentModalPost.id)}>
+                    <Share2 className="h-6 w-6 text-black dark:text-white hover:text-zinc-500 transition-colors" />
+                  </button>
+                  <Bookmark className="h-6 w-6 text-black dark:text-white ml-auto" />
+                </div>
+                {commentModalPost.likes > 0 && (
+                  <p className="text-sm font-semibold text-black dark:text-white mb-1">{commentModalPost.likes.toLocaleString()} {t('j\'aime', 'likes')}</p>
+                )}
+                <p className="text-[10px] uppercase text-zinc-400 tracking-wider">{commentModalPost.time}</p>
+              </div>
+
+              {/* Comment input */}
+              <div className="flex items-center gap-3 px-5 py-3 border-t border-zinc-200 dark:border-zinc-800">
+                <div
+                  className="w-7 h-7 rounded-full bg-cover bg-center bg-no-repeat flex-shrink-0 border border-zinc-200 dark:border-zinc-700"
+                  style={{ backgroundImage: `url("${getUserProfilePicture()}")` }}
+                />
+                <div className="flex-1 flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder={t("Ajouter un commentaire...", "Add a comment...")}
+                    value={commentText[commentModalPost.id] || ''}
+                    onChange={(e) => setCommentText({ ...commentText, [commentModalPost.id]: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && commentText[commentModalPost.id]?.trim()) {
+                        handleAddComment(commentModalPost.id)
+                      }
+                    }}
+                    className="flex-1 text-sm bg-transparent text-black dark:text-white placeholder:text-zinc-400 focus:outline-none"
+                  />
+                  <div className="relative">
+                    <button
+                      onClick={() => setShowEmojiPicker({ ...showEmojiPicker, [commentModalPost.id]: !showEmojiPicker[commentModalPost.id] })}
+                      className="text-zinc-400 hover:text-zinc-600 transition-colors"
+                    >
+                      <Smile className="h-5 w-5" />
+                    </button>
+                    {showEmojiPicker[commentModalPost.id] && (
+                      <div className="absolute bottom-full right-0 mb-2 z-50">
+                        <EmojiPicker
+                          onEmojiClick={(emojiData) => {
+                            setCommentText({ ...commentText, [commentModalPost.id]: (commentText[commentModalPost.id] || '') + emojiData.emoji })
+                            setShowEmojiPicker({ ...showEmojiPicker, [commentModalPost.id]: false })
+                          }}
+                          theme={theme === 'dark' ? 'dark' as any : 'light' as any}
+                          width={320}
+                          height={400}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  {commentText[commentModalPost.id]?.trim() && (
+                    <button
+                      onClick={() => handleAddComment(commentModalPost.id)}
+                      className="text-[#2ECC71] text-sm font-semibold hover:text-[#27AE60] transition-colors"
+                    >
+                      {t("Publier", "Post")}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      </div>
+
+      {/* Floating Messages Button - Instagram style with avatars */}
+      <div className="fixed bottom-6 right-6 z-50 hidden lg:block">
+        <a
+          href="/messages"
+          className="flex items-center gap-2 bg-white dark:bg-zinc-800 text-black dark:text-white pl-4 pr-2 py-2 rounded-full shadow-lg hover:shadow-xl transition-all text-sm font-semibold border border-zinc-200 dark:border-zinc-700"
+        >
+          <Send className="h-4 w-4" />
+          <span>{t("Messages", "Messages")}</span>
+          {/* Overlapping avatars */}
+          <div className="flex -space-x-2 ml-1">
+            <div
+              className="w-7 h-7 rounded-full bg-cover bg-center border-2 border-white dark:border-zinc-800 bg-zinc-300"
+              style={{ backgroundImage: `url("${getUserProfilePicture()}")` }}
+            />
+            <div className="w-7 h-7 rounded-full bg-zinc-400 border-2 border-white dark:border-zinc-800 flex items-center justify-center text-[10px] text-white font-medium">
+              +3
+            </div>
+          </div>
+        </a>
       </div>
     </div>
   )
@@ -848,24 +1133,23 @@ export default function QuoiDeNeufPage() {
 
 function SkeletonCard() {
   return (
-    <div className="glass-card rounded-xl p-5">
-      <div className="flex items-start gap-4 mb-5">
-        <Skeleton className="h-10 w-10 rounded-full" />
-        <div className="flex-1 space-y-2">
-          <Skeleton className="h-6 w-32" />
-          <Skeleton className="h-4 w-24" />
+    <div className="py-6 border-b border-zinc-100 dark:border-zinc-800">
+      <div className="flex items-center gap-2.5 mb-3">
+        <Skeleton className="h-8 w-8 rounded-full" />
+        <div className="space-y-1.5">
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-3 w-16" />
         </div>
       </div>
-      <div className="space-y-3">
-        <Skeleton className="h-6 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-        <Skeleton className="h-4 w-1/2" />
+      <Skeleton className="w-full aspect-square rounded-sm mb-3" />
+      <div className="flex items-center gap-4 mb-2">
+        <Skeleton className="h-6 w-6 rounded" />
+        <Skeleton className="h-6 w-6 rounded" />
+        <Skeleton className="h-6 w-6 rounded" />
       </div>
-      <div className="flex items-center gap-6 pt-5 mt-6 border-t border-white/20 dark:border-white/10">
-        <Skeleton className="h-8 w-16" />
-        <Skeleton className="h-8 w-16" />
-        <Skeleton className="h-8 w-16" />
-      </div>
+      <Skeleton className="h-3.5 w-20 mb-2" />
+      <Skeleton className="h-3.5 w-full" />
+      <Skeleton className="h-3.5 w-3/4 mt-1.5" />
     </div>
   )
 }

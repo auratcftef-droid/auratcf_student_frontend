@@ -26,7 +26,7 @@ interface UserProfile {
   firstName?: string
   lastName?: string
   bio?: string
-  profilePicture?: string
+  profileImage?: string
   level?: string
   preferences?: {
     emailNotifications: boolean
@@ -77,13 +77,16 @@ export default function ProfilePage() {
     if (!isAuthenticated || !user) return
     setLoading(true)
     try {
-      const [profileRes, levelHistoryRes, historyRes, activeSubRes, plansRes, usageRes] = await Promise.allSettled([
+      const [profileRes, levelHistoryRes, historyRes, activeSubRes, plansRes, usageRes, dashboardRes, achievementsRes, studyStatsRes] = await Promise.allSettled([
         apiClient.get('/users/profile'),
         apiClient.get('/simulations/level-history'),
         apiClient.get('/subscriptions/history'),
         apiClient.get('/subscriptions/active'),
         apiClient.get('/subscriptions/plans'),
-        apiClient.get('/subscriptions/usage')
+        apiClient.get('/subscriptions/usage'),
+        apiClient.get('/users/dashboard'),
+        apiClient.get('/achievements'),
+        apiClient.get('/study/stats')
       ])
 
       if (profileRes.status === 'fulfilled') {
@@ -103,29 +106,31 @@ export default function ProfilePage() {
         toast.error(t("Erreur lors du chargement du profil", "Error loading profile"))
       }
 
-      if (levelHistoryRes.status === 'fulfilled') {
-        const levelData = ((levelHistoryRes.value as any).data || {}) as any
-        const hasAssessments = levelData.currentAssessment && levelData.history && levelData.history.length > 0
-        const testsCompleted = hasAssessments ? levelData.history.length : 0
-        const currentLevel = hasAssessments ? levelData.currentLevel : null
-        setUserStats({
-          testsCompleted,
-          averageScore: 0,
-          currentStreak: 0,
-          totalStudyTime: "0h 0m",
-          level: currentLevel,
-          achievements: 0
-        })
-      } else {
-        setUserStats({
-          testsCompleted: 0,
-          averageScore: 0,
-          currentStreak: 0,
-          totalStudyTime: "0h 0m",
-          level: null,
-          achievements: 0
-        })
-      }
+      // Get stats from multiple sources
+      const levelData = levelHistoryRes.status === 'fulfilled' ? ((levelHistoryRes.value as any).data || {}) as any : {}
+      const dashboardData = dashboardRes.status === 'fulfilled' ? ((dashboardRes.value as any).data || {}) as any : {}
+      const achievementsData = achievementsRes.status === 'fulfilled' ? ((achievementsRes.value as any).data || []) as any[] : []
+      const studyStatsData = studyStatsRes.status === 'fulfilled' ? ((studyStatsRes.value as any).data || {}) as any : {}
+
+      const hasAssessments = levelData.currentAssessment && levelData.history && levelData.history.length > 0
+      const testsCompleted = hasAssessments ? levelData.history.length : 0
+      const currentLevel = hasAssessments ? levelData.currentLevel : null
+
+      // Get real stats from dashboard or fallback to 0
+      const averageScore = dashboardData?.stats?.averageScore || 0
+      // Use study stats for streak and study time if available, fallback to dashboard
+      const currentStreak = studyStatsData?.streak ?? dashboardData?.stats?.streak ?? 0
+      const totalStudyTime = studyStatsData?.totalStudyTime ?? dashboardData?.stats?.totalStudyTime ?? "0h 0m"
+      const achievements = Array.isArray(achievementsData) ? achievementsData.length : 0
+
+      setUserStats({
+        testsCompleted,
+        averageScore,
+        currentStreak,
+        totalStudyTime,
+        level: currentLevel,
+        achievements
+      })
 
       if (historyRes.status === 'fulfilled') {
         const data = (historyRes.value as any).data
@@ -293,11 +298,11 @@ export default function ProfilePage() {
       <main className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-10">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6 mb-8">
           <ProfileImageUpload
-            currentImage={userProfile?.profilePicture}
+            currentImage={userProfile?.profileImage}
             userId={user?.id}
             onImageChange={(newUrl) => {
               if (userProfile) {
-                setUserProfile({ ...userProfile, profilePicture: newUrl });
+                setUserProfile({ ...userProfile, profileImage: newUrl });
               }
             }}
           />

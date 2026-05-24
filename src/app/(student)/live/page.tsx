@@ -40,6 +40,30 @@ const sessionTypeColors = {
   conversation: "#E74C3C",
 }
 
+// Exact CourseCategory enum values from backend schema
+const CATEGORY_FR: Record<string, string> = {
+  GRAMMAR:    "Grammaire",
+  LISTENING:  "Compréhension Orale",
+  READING:    "Compréhension Écrite",
+  VOCABULARY: "Vocabulaire",
+  WRITING:    "Rédaction",
+  ORAL:       "Expression Orale",
+  TCF_TEF:    "TCF / TEF",
+}
+
+const CATEGORY_COLOR = { bg: 'bg-blue-100 dark:bg-blue-900/40', text: 'text-blue-700 dark:text-blue-300' }
+
+function getCategoryLabel(category: string | undefined, lang: string): string {
+  if (!category) return lang === 'fr' ? 'Général' : 'General'
+  const key = category.toUpperCase().replace(/ /g, '_')
+  if (lang === 'fr') return CATEGORY_FR[key] || category
+  return category
+}
+
+function getCategoryColor(): { bg: string; text: string } {
+  return CATEGORY_COLOR
+}
+
 export default function LivePage() {
   const { lang } = useLang()
   const { user } = useAuth()
@@ -93,7 +117,21 @@ export default function LivePage() {
     }
   }, [showCategoryDropdown, showLevelDropdown])
 
-  const { data: allSessionsApi, isLoading: allSessionsLoading, mutate: mutateAll } = useApi<any>('/live-sessions?status=SCHEDULED,LIVE&page=1&limit=50&sortBy=date&sortOrder=asc')
+  // Compute current week Monday-Sunday bounds for API query
+  const weekBounds = useMemo(() => {
+    const now = new Date()
+    const day = now.getDay() // 0=Sun, 1=Mon...
+    const diffToMon = (day === 0 ? -6 : 1 - day)
+    const mon = new Date(now)
+    mon.setDate(now.getDate() + diffToMon)
+    mon.setHours(0, 0, 0, 0)
+    const sun = new Date(mon)
+    sun.setDate(mon.getDate() + 6)
+    sun.setHours(23, 59, 59, 999)
+    return { from: mon.toISOString(), to: sun.toISOString() }
+  }, [])
+
+  const { data: allSessionsApi, isLoading: allSessionsLoading, mutate: mutateAll } = useApi<any>(`/live-sessions?page=1&limit=100&sortBy=date&sortOrder=asc&dateFrom=${weekBounds.from}&dateTo=${weekBounds.to}`)
   const { data: upcomingSessionsApi, isLoading: upcomingSessionsLoading, mutate: mutateUpcoming } = useApi<any>('/live-sessions/upcoming?page=1&limit=20&sortBy=date&sortOrder=asc')
 
   const handleRetry = () => {
@@ -101,15 +139,34 @@ export default function LivePage() {
     mutateUpcoming()
   }
 
-  // Load sessions from API response
+  // Load sessions from API response — filter out already-expired sessions on load
   useEffect(() => {
     if (allSessionsApi?.success && allSessionsApi?.data) {
-      const sessionsData = Array.isArray(allSessionsApi.data)
+      const raw = Array.isArray(allSessionsApi.data)
         ? allSessionsApi.data
         : allSessionsApi.data.sessions || []
-      setSessions(sessionsData)
+      const now = Date.now()
+      const active = raw.filter((s: any) => {
+        const backendStatus = (s.status || '').toUpperCase()
+        if (backendStatus === 'COMPLETED' || backendStatus === 'CANCELLED') return false
+        const end = new Date(s.date).getTime() + (s.duration || 60) * 60000
+        return end > now
+      })
+      setSessions(active)
     }
   }, [allSessionsApi])
+
+  // Purge sessions that have expired from state every minute
+  useEffect(() => {
+    const purge = setInterval(() => {
+      const now = Date.now()
+      setSessions(prev => prev.filter(s => {
+        const end = new Date(s.date).getTime() + (s.duration || 60) * 60000
+        return end > now
+      }))
+    }, 60000)
+    return () => clearInterval(purge)
+  }, [])
 
   useEffect(() => {
     if (upcomingSessionsApi?.success && upcomingSessionsApi?.data) {
@@ -209,10 +266,9 @@ export default function LivePage() {
     }
   }
 
-  // Filter sessions based on search and filters
+  // Filter sessions based on search and filters, LIVE sessions always first
   const filteredSessions = useMemo(() => {
-    return sessions.filter(session => {
-      // Search filter
+    const filtered = sessions.filter(session => {
       if (searchTerm) {
         const searchLower = searchTerm.toLowerCase()
         if (!session.title.toLowerCase().includes(searchLower) &&
@@ -220,20 +276,31 @@ export default function LivePage() {
           return false
         }
       }
-
-      // Level filter
       if (selectedLevel !== "all" && session.level !== selectedLevel) {
         return false
       }
-
-      // Category filter
       if (selectedCategory !== "all" && session.category !== selectedCategory) {
         return false
       }
-
       return true
     })
-  }, [sessions, searchTerm, selectedLevel, selectedCategory])
+
+    // Sort: LIVE first (by backend status OR frontend time-based), then by date ascending
+    const now = new Date()
+    const isEffectivelyLive = (s: LiveSession) => {
+      if ((s.status || "").toUpperCase() === "LIVE") return true
+      const sessionDate = new Date(s.date)
+      const sessionEnd = new Date(sessionDate.getTime() + (s.duration || 60) * 60000)
+      const earlyStart = new Date(sessionDate.getTime() - 5 * 60000)
+      return now >= earlyStart && now < sessionEnd
+    }
+    return filtered.sort((a, b) => {
+      const aLive = isEffectivelyLive(a) ? 0 : 1
+      const bLive = isEffectivelyLive(b) ? 0 : 1
+      if (aLive !== bLive) return aLive - bLive
+      return new Date(a.date).getTime() - new Date(b.date).getTime()
+    })
+  }, [sessions, searchTerm, selectedLevel, selectedCategory, currentTime])
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
@@ -261,16 +328,8 @@ export default function LivePage() {
     })
   }
 
-  const categories = [
-    "grammaire",
-    "vocabulaire",
-    "expression ecrite",
-    "expression orale",
-    "comprehension orale",
-    "comprehension ecrite",
-    "tcf/tef",
-  ]
-  const levels = ["A1", "A2", "B1", "B2", "C1", "C2"]
+  const categories = ['GRAMMAR', 'LISTENING', 'READING', 'VOCABULARY', 'WRITING', 'ORAL', 'TCF_TEF']
+  const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
   const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")
 
@@ -499,21 +558,32 @@ export default function LivePage() {
     return getComprehensiveProfilePictureUrl(tutorEmail, '')
   }
 
-  // Get weekly schedule data
+  // Get weekly schedule data — uses all fetched sessions (includes LIVE + SCHEDULED), filtered to not-yet-expired
   const getWeeklySchedule = () => {
-    const weekStart = new Date()
-    weekStart.setDate(weekStart.getDate() - weekStart.getDay() + 1) // Monday
+    const now = new Date()
+    const day = now.getDay()
+    const diffToMon = day === 0 ? -6 : 1 - day
+    const weekStart = new Date(now)
+    weekStart.setDate(now.getDate() + diffToMon)
+    weekStart.setHours(0, 0, 0, 0)
 
     const weekDays = []
-    for (let i = 0; i < 5; i++) {
-      const day = new Date(weekStart)
-      day.setDate(weekStart.getDate() + i)
-      weekDays.push(day)
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(weekStart)
+      d.setDate(weekStart.getDate() + i)
+      weekDays.push(d)
     }
 
+    const allForSchedule = [...sessions, ...upcomingSessions.filter(u => !sessions.some(s => s.id === u.id))]
+    const nowMs = Date.now()
+
     return weekDays.map(day => {
-      const daySessions = upcomingSessions.filter(session => {
+      const daySessions = allForSchedule.filter(session => {
+        const backendStatus = (session.status || '').toUpperCase()
+        if (backendStatus === 'COMPLETED' || backendStatus === 'CANCELLED') return false
         const sessionDate = new Date(session.date)
+        const sessionEnd = sessionDate.getTime() + (session.duration || 60) * 60000
+        if (sessionEnd <= nowMs) return false
         return sessionDate.toDateString() === day.toDateString()
       })
       return { day, sessions: daySessions }
@@ -687,7 +757,7 @@ export default function LivePage() {
                         className="flex h-12 w-full items-center justify-between gap-x-2  bg-black/5 dark:bg-white/5 px-4 hover:bg-black/10 dark:hover:bg-white/10 transition-colors border border-white/30 dark:border-white/10"
                       >
                         <p className="text-black dark:text-white text-base font-medium leading-normal" style={{ fontFamily: 'Inter, sans-serif' }}>
-                          {selectedCategory === "all" ? t("Catégorie", "Category") : selectedCategory}
+                          {selectedCategory === "all" ? t("Catégorie", "Category") : getCategoryLabel(selectedCategory, lang)}
                         </p>
                         <ChevronDown className={`w-5 h-5 text-black dark:text-white transition-transform ${showCategoryDropdown ? 'rotate-180' : ''}`} />
                       </button>
@@ -944,7 +1014,7 @@ export default function LivePage() {
                           <h3 className="text-xl font-bold text-[#1A1A1A] dark:text-[#E0E0E0]">{session.title}</h3>
 
                           {/* Date/Time */}
-                          <div className="flex items-center gap-2 text-sm text-[#06f957] font-medium">
+                          <div className="flex items-center gap-2 text-sm text-[#1A1A1A] dark:text-[#E0E0E0] font-medium">
                             <Calendar className="h-4 w-4" />
                             <p>{formatDisplayDate(session.date)}, {formatDisplayTime(session.date)}</p>
                           </div>
@@ -965,11 +1035,16 @@ export default function LivePage() {
 
                           {/* Tags */}
                           <div className="flex items-center gap-2">
-                            <span className="glass-chip text-xs font-medium py-1 px-3 rounded-full text-[#1A1A1A] dark:text-[#E0E0E0]">
-                              {session.category || t("Général", "General")}
-                            </span>
-                            <span className="glass-chip text-xs font-medium py-1 px-3 rounded-full text-[#1A1A1A] dark:text-[#E0E0E0]">
-                              {session.level || "B1"}
+                            {(() => {
+                              const color = getCategoryColor()
+                              return (
+                                <span className={`text-xs font-semibold py-1 px-3 rounded-full ${color.bg} ${color.text}`}>
+                                  {getCategoryLabel(session.category ?? undefined, lang)}
+                                </span>
+                              )
+                            })()}
+                            <span className="text-xs font-semibold py-1 px-3 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                              {session.level || t("Tous niveaux", "All levels")}
                             </span>
                           </div>
 
@@ -1002,7 +1077,7 @@ export default function LivePage() {
                             ) : status?.type === 'live' ? (
                               <Button
                                 onClick={() => handleJoinSession(session)}
-                                className="flex-1 flex max-w-full cursor-pointer items-center justify-center overflow-hidden h-11 bg-red-500 hover:bg-red-600 text-white gap-2 text-sm font-bold tracking-wide transition-transform hover:scale-105"
+                                className="flex-1 flex max-w-full cursor-pointer items-center justify-center overflow-hidden h-11 bg-[#06f957] hover:bg-[#06f957]/90 text-black gap-2 text-sm font-bold tracking-wide transition-transform hover:scale-105"
                               >
                                 <PlayCircle className="h-4 w-4" />
                                 {t("Rejoindre maintenant", "Join Now")}
@@ -1114,7 +1189,7 @@ export default function LivePage() {
                         const isToday = dayData.day.toDateString() === new Date().toDateString()
 
                         return (
-                          <div key={index} className={`glass-card  p-4 flex flex-col gap-4 ${isToday ? 'bg-[#06f957]/20 dark:bg-[#06f957]/20 border-[#06f957]/50' : ''}`}>
+                          <div key={index} className={`glass-card p-4 flex flex-col gap-4 h-80 ${isToday ? 'bg-[#06f957]/20 dark:bg-[#06f957]/20 border-[#06f957]/50' : ''}`}>
                             {/* Day Header */}
                             <div className={`text-center pb-3 border-b ${isToday ? 'border-[#06f957]/40 dark:border-[#06f957]/40' : 'border-white/30 dark:border-white/10'}`}>
                               <p className="font-bold text-lg text-[#1A1A1A] dark:text-[#E0E0E0]">{dayName}</p>
@@ -1122,7 +1197,7 @@ export default function LivePage() {
                             </div>
 
                             {/* Sessions */}
-                            <div className="space-y-3 flex-1">
+                            <div className="space-y-3 flex-1 min-h-0 overflow-y-auto pr-0.5" style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(6,249,87,0.3) transparent' }}>
                               {hasSessions ? (
                                 dayData.sessions.map((session) => {
                                   const sessionStatus = getSessionStatus(session)
@@ -1141,9 +1216,14 @@ export default function LivePage() {
                                         {formatTime(session.date)} - {t("par", "by")} {instructorName}
                                       </p>
                                       <div className="flex items-center justify-between mt-2">
-                                        <span className="text-xs font-bold py-1 px-2 rounded-full bg-[#06f957]/20 text-[#06f957]">
-                                          {session.category || t("Général", "General")}
-                                        </span>
+                                        {(() => {
+                                          const color = getCategoryColor()
+                                          return (
+                                            <span className={`text-xs font-semibold py-1 px-2 rounded-full ${color.bg} ${color.text}`}>
+                                              {getCategoryLabel(session.category ?? undefined, lang)}
+                                            </span>
+                                          )
+                                        })()}
                                         <button
                                           className={`flex items-center justify-center size-7 rounded-full ${isFull ? 'bg-zinc-400/50 dark:bg-zinc-700/50 text-[#555555] dark:text-[#AAAAAA] cursor-not-allowed' : 'bg-[#06f957]/20 hover:bg-[#06f957]/30 text-[#06f957] transition-colors'}`}
                                           onClick={() => !isFull && handleSetReminder(session.id, '5min')}

@@ -2,7 +2,8 @@ export type CourseLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2"
 
 export type SubscriptionTier = "free" | "essential" | "premium" | "pro"
 
-export type CourseCategory = "grammaire" | "comprehension-orale" | "vocabulaire" | "expression-ecrite" | "tcf-tef"
+// Note: grammaire and vocabulaire removed (part of expression-ecrite/WRITING)
+export type CourseCategory = "comprehension-orale" | "expression-ecrite" | "tcf-tef"
 
 export type TestType = "practice" | "mock" | "official" | "simulation"
 

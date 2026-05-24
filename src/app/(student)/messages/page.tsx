@@ -20,6 +20,8 @@ import {
   Smile, 
   ArrowLeft,
   MessageCircle,
+  MessageSquare,
+  Store,
   Users,
   Clock,
   Check,
@@ -31,14 +33,27 @@ import {
   Image,
   File,
   X,
-  PhoneOff
+  PhoneOff,
+  Info,
+  Bell,
+  UserCircle,
+  Lock,
+  ChevronDown,
+  Camera,
+  Edit,
+  Settings,
+  Archive,
+  GraduationCap,
+  BookOpen,
+  UsersRound,
+  Presentation
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { formatDistanceToNow, format } from 'date-fns'
+import { formatDistanceToNow, format, isSameDay } from 'date-fns'
 import { fr, enUS } from 'date-fns/locale'
 import { getBackendOrigin } from '@/lib/utils/backendUrl'
 
@@ -88,6 +103,7 @@ export default function StudentMessagesPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const processedContactRef = useRef<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   
   // Pusher integration - Using local typing state to avoid conflicts
   const { 
@@ -791,12 +807,18 @@ export default function StudentMessagesPage() {
       handleTyping(false) // Stop typing when sending
       sendMessage()
     }
+    // Allow Shift+Enter for new lines (default behavior)
   }
 
   // Handle input change with typing indicator
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
     setNewMessage(value)
+    
+    // Auto-resize textarea
+    const textarea = e.target
+    textarea.style.height = 'auto'
+    textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px'
     
     // Send typing indicator if user is typing
     if (value.length > 0) {
@@ -915,19 +937,10 @@ export default function StudentMessagesPage() {
     }
   }
 
-  // Format message timestamp
+  // Format message timestamp - only show time since date separators display the date
   const formatMessageTime = (timestamp: string) => {
     const date = new Date(timestamp)
-    const now = new Date()
-    const diffInHours = (now.getTime() - date.getTime()) / (1000 * 60 * 60)
-    
-    if (diffInHours < 24) {
-      return format(date, 'HH:mm')
-    } else if (diffInHours < 168) { // Less than a week
-      return format(date, 'EEE HH:mm', { locale: fr })
-      } else {
-      return format(date, 'dd/MM/yyyy HH:mm')
-    }
+    return format(date, 'HH:mm')
   }
 
   // Get message status icon
@@ -955,201 +968,177 @@ export default function StudentMessagesPage() {
   }
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
-      {/* Sidebar */}
-      <div className="w-[23.33%] border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex flex-col h-full">
+    <div className="flex h-screen bg-[#f0f2f5] dark:bg-[#1c1e21]">
+      {/* FAR LEFT ICON COLUMN - filter tabs as icons with tooltips */}
+      <div className="w-[72px] flex-shrink-0 bg-white dark:bg-[#242526] flex flex-col items-center h-full mr-3 py-4">
+        <div className="flex-1 flex flex-col items-center justify-center gap-3">
+          {[
+            { key: 'tous', icon: MessageCircle, label: t('Tous', 'All') },
+            { key: 'etudiants', icon: GraduationCap, label: t('Étudiants', 'Students') },
+            { key: 'tuteurs', icon: Presentation, label: t('Tuteurs', 'Tutors') },
+            { key: 'communaute', icon: UsersRound, label: t('Communauté', 'Community') },
+          ].map(({ key, icon: Icon, label }) => (
+            <div key={key} className="relative group">
+              <button
+                onClick={() => setActiveTab(key as StudentTabType)}
+                className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-colors ${
+                  activeTab === key
+                    ? 'bg-[#e6f9ef] dark:bg-[#1a3a2a]'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+              >
+                <Icon className={`h-5 w-5 ${activeTab === key ? 'text-[#2ECC71]' : 'text-gray-500 dark:text-gray-400'}`} />
+                {key === 'tous' && contacts.filter(c => c.unreadCount > 0).length > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[#2ECC71] rounded-full text-[9px] text-white flex items-center justify-center font-bold">
+                    {contacts.filter(c => c.unreadCount > 0).length}
+                  </span>
+                )}
+              </button>
+              {/* Tooltip */}
+              <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-2 py-1 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
+                {label}
+              </div>
+            </div>
+          ))}
+        </div>
+        {/* User avatar pinned at bottom */}
+        <div className="mt-auto">
+          <Avatar className="w-9 h-9 cursor-pointer hover:opacity-80 transition-opacity">
+            <AvatarImage src={user?.profileImage ? getProfileImageUrl(user.profileImage) : ''} />
+            <AvatarFallback className="bg-gradient-to-br from-blue-400 to-purple-500 text-white text-sm">
+              {user?.firstName?.charAt(0)}{user?.lastName?.charAt(0)}
+            </AvatarFallback>
+          </Avatar>
+        </div>
+      </div>
+
+      {/* LEFT SIDEBAR */}
+<div className="w-[380px] flex-shrink-0 bg-white dark:bg-[#242526] flex flex-col h-[calc(100vh-24px)] rounded-2xl overflow-hidden my-3 mr-3">
         {/* Header */}
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              Messages Étudiant
-            </h1>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => router.back()}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
+        <div className="px-4 pt-6 pb-4 flex items-center justify-between">
+          <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white">Messages</h1>
+          <div className="flex items-center gap-1">
+            <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+              <Settings className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            </button>
+            <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+              <Edit className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+            </button>
           </div>
-          
-          {/* Search */}
+        </div>
+
+        {/* Search */}
+        <div className="px-4 pb-4 pt-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
-            <Input
-              placeholder="Rechercher des conversations..."
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 h-4 w-4" />
+            <input
+              type="text"
+              placeholder={t('Rechercher dans Messenger', 'Search Messenger')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 rounded-full"
+              className="w-full pl-9 pr-4 py-2 bg-[#f0f2f5] dark:bg-[#3a3b3c] rounded-full text-sm text-gray-900 dark:text-white placeholder:text-gray-500 focus:outline-none"
             />
           </div>
         </div>
 
-        {/* Modern Rounded Blue Tabs */}
-        <div className="border-b border-gray-200 dark:border-gray-700 flex-shrink-0 p-2">
-          <div className="flex space-x-1 bg-gray-100 dark:bg-gray-700 rounded-full p-1">
-            {[
-              { key: 'tous', label: 'Tous' },
-              { key: 'etudiants', label: 'Étudiants' },
-              { key: 'tuteurs', label: 'Tuteurs' },
-              { key: 'communaute', label: 'Communauté' }
-            ].map((tab) => (
-              <Button
-                key={tab.key}
-                variant="ghost"
-                size="sm"
-                onClick={() => setActiveTab(tab.key as StudentTabType)}
-                className={`flex-1 rounded-full transition-all duration-200 ${
-                  activeTab === tab.key
-                    ? 'bg-blue-600 text-white shadow-md hover:bg-blue-700'
-                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-white dark:hover:bg-gray-600'
-                }`}
-              >
-                {tab.label}
-                {tab.key === 'tous' && contacts.filter(c => c.unreadCount > 0).length > 0 && (
-                  <Badge className="ml-1 bg-red-500 text-white text-xs h-4 min-w-4 rounded-full">
-                    {contacts.filter(c => c.unreadCount > 0).length}
-                  </Badge>
-                )}
-              </Button>
-            ))}
-          </div>
+        {/* Chats Section Header */}
+        <div className="px-4 pb-3">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Chats</h2>
         </div>
 
-        {/* Contacts List */}
+
+        {/* Contacts List - Messenger card style */}
         <div className="flex-1 overflow-y-auto">
           {filteredContacts.length === 0 ? (
-            <div className="text-center py-12">
-              <MessageCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                {searchQuery ? "Aucun résultat" : "Aucune conversation"}
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                {searchQuery 
-                  ? "Essayez un autre terme de recherche"
-                  : "Commencez une conversation depuis la marketplace"
-                }
+            <div className="text-center py-12 px-4">
+              <MessageCircle className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+              <p className="text-gray-600 dark:text-gray-400 text-sm">
+                {searchQuery ? t('Aucun résultat', 'No results') : t('Aucune conversation', 'No conversations')}
               </p>
             </div>
           ) : (
-            filteredContacts.map((contact) => (
-            <div
-              key={contact.id}
-                onClick={() => handleContactSelect(contact)}
-                className={`p-4 border-b border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200 ${
-                  selectedContact?.id === contact.id ? 'bg-blue-50 dark:bg-blue-900/20 border-l-4 border-l-blue-500' : ''
-              }`}
-            >
-              <div className="flex items-center space-x-3">
-                  <div className="relative">
+            <div className="flex flex-col px-2 pt-1 gap-3">
+              {filteredContacts.map((contact) => (
+                <div
+                  key={contact.id}
+                  onClick={() => handleContactSelect(contact)}
+                  className={`flex items-center gap-3 px-3 py-1 rounded-2xl cursor-pointer transition-all ${
+                    selectedContact?.id === contact.id
+                      ? 'bg-[#f0f2f5] dark:bg-[#3a3b3c]'
+                      : 'hover:bg-[#f0f2f5] dark:hover:bg-[#3a3b3c]/60'
+                  }`}
+                >
+                  <div className="relative flex-shrink-0">
                     <Avatar className="w-12 h-12">
-                  <AvatarImage 
-                        src={getProfileImageUrl(contact.profileImage)} 
-                        alt={`${contact.firstName} ${contact.lastName}`}
-                      />
-                      <AvatarFallback className="bg-gradient-to-br from-blue-400 to-purple-500 text-white">
+                      <AvatarImage src={getProfileImageUrl(contact.profileImage)} alt={`${contact.firstName} ${contact.lastName}`} />
+                      <AvatarFallback className="bg-gradient-to-br from-blue-400 to-purple-500 text-white text-base">
                         {contact.firstName.charAt(0)}{contact.lastName.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
-                    {/* Modern Online Status Indicator */}
-                    <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white dark:border-gray-800 ${
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white dark:border-[#242526] ${
                       contact.isOnline ? 'bg-green-500' : 'bg-gray-400'
-                    } shadow-sm`} />
+                    }`} />
                   </div>
-                
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                      <p className="font-medium text-gray-900 dark:text-white truncate">
-                      {contact.firstName} {contact.lastName}
-                    </p>
-                      {contact.lastMessageTime && (
-                        <span className="text-xs text-gray-500">
-                          {formatDistanceToNow(new Date(contact.lastMessageTime), { 
-                            addSuffix: true, 
-                            locale: fr 
-                          })}
-                            </span>
-                      )}
-                </div>
-                
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm text-gray-600 dark:text-gray-400 truncate">
-                        {contact.lastMessageContent || 'Aucun message'}
+                      <p className={`text-[15px] truncate ${contact.unreadCount > 0 ? 'font-bold text-gray-900 dark:text-white' : 'font-semibold text-gray-900 dark:text-white'}`}>
+                        {contact.firstName} {contact.lastName}
                       </p>
-                  {contact.unreadCount > 0 && (
-                        <Badge className="bg-blue-500 text-white text-xs h-5 min-w-5 rounded-full">
-                      {contact.unreadCount}
-                    </Badge>
-                  )}
+                      {contact.lastMessageTime && (
+                        <span className={`text-xs flex-shrink-0 ml-1 ${contact.unreadCount > 0 ? 'text-[#2ECC71] font-semibold' : 'text-gray-500 dark:text-gray-400'}`}>
+                          {formatDistanceToNow(new Date(contact.lastMessageTime), { addSuffix: false, locale: fr })}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between mt-0.5">
+                      <p className={`text-sm truncate ${contact.unreadCount > 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>
+                        {contact.lastMessageContent || t('Aucun message', 'No message')}
+                      </p>
+                      {contact.unreadCount > 0 && (
+                        <span className="ml-2 flex-shrink-0 w-5 h-5 bg-[#2ECC71] rounded-full flex items-center justify-center text-[11px] font-bold text-white">
+                          {contact.unreadCount}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                    
-                    <p className="text-xs text-gray-500 mt-1 flex items-center">
-                      <span className={`inline-block w-2 h-2 rounded-full mr-1 ${
-                        contact.isOnline ? 'bg-green-500' : 'bg-gray-400'
-                      }`} />
-                      {contact.isOnline ? 'En ligne' : contact.lastSeen}
-                    </p>
-              </div>
+              ))}
             </div>
-              </div>
-            ))
           )}
         </div>
       </div>
 
       {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col h-full">
+     <div className="flex-1 flex flex-col h-[calc(100vh-24px)] bg-white dark:bg-[#242526] rounded-2xl overflow-hidden my-3 ml-3 mr-3">
         {selectedContact ? (
           <>
-            {/* Modern Chat Header */}
-            <div className="p-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="relative">
-                    <Avatar className="w-10 h-10">
-                      <AvatarImage 
-                        src={getProfileImageUrl(selectedContact.profileImage)} 
-                        alt={`${selectedContact.firstName} ${selectedContact.lastName}`}
-                      />
-                      <AvatarFallback className="bg-gradient-to-br from-blue-400 to-purple-500 text-white">
-                        {selectedContact.firstName.charAt(0)}{selectedContact.lastName.charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className={`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-white dark:border-gray-800 ${
-                      selectedContact.isOnline ? 'bg-green-500' : 'bg-gray-400'
-                    } shadow-sm`} />
-                  </div>
-                  <div>
-                    <p className="font-medium text-gray-900 dark:text-white">
-                      {selectedContact.firstName} {selectedContact.lastName}
-                    </p>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 flex items-center">
-                      {localTypingUsers.has(selectedContact.id) ? (
-                        <>
-                          <div className="flex space-x-1 mr-2">
-                            <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                            <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                            <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                          </div>
-                          <span className="text-blue-500 font-medium">écrit...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className={`inline-block w-2 h-2 rounded-full mr-1 ${
-                            selectedContact.isOnline ? 'bg-green-500' : 'bg-gray-400'
-                          }`} />
-                          {selectedContact.isOnline ? 'En ligne' : 'Hors ligne'}
-                        </>
-                      )}
-                    </p>
-                  </div>
+            {/* Chat Header - Messenger Style */}
+            <div className="h-16 px-4 flex items-center justify-between border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-[#242526] flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="relative">
+                  <Avatar className="w-10 h-10">
+                    <AvatarImage src={getProfileImageUrl(selectedContact.profileImage)} alt={`${selectedContact.firstName} ${selectedContact.lastName}`} />
+                    <AvatarFallback className="bg-gradient-to-br from-blue-400 to-purple-500 text-white">
+                      {selectedContact.firstName.charAt(0)}{selectedContact.lastName.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-[#242526] ${
+                    selectedContact.isOnline ? 'bg-green-500' : 'bg-gray-400'
+                  }`} />
                 </div>
-                
-                <div className="flex items-center space-x-2">
-                  {/* Phone and Video buttons removed for students - only for admin/manager */}
-                  <Button variant="ghost" size="sm" className="rounded-full">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
+                <div>
+                  <p className="font-semibold text-gray-900 dark:text-white">
+                    {selectedContact.firstName} {selectedContact.lastName}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {localTypingUsers.has(selectedContact.id) ? (
+                      <span className="text-[#2ECC71]">{t('écrit...', 'typing...')}</span>
+                    ) : selectedContact.isOnline ? (
+                      t('En ligne', 'Online')
+                    ) : (
+                      selectedContact.lastSeen || t('Hors ligne', 'Offline')
+                    )}
+                  </p>
                 </div>
               </div>
             </div>
@@ -1179,59 +1168,73 @@ export default function StudentMessagesPage() {
               </div>
             )}
 
-            {/* Messages Area with Modern Styling */}
-            <div className={`flex-1 overflow-y-auto p-4 space-y-4 transition-opacity duration-200 ${
+            {/* Messages Area - Messenger Style */}
+            <div className={`flex-1 overflow-y-auto px-6 py-4 space-y-1 bg-white dark:bg-[#242526] transition-opacity duration-200 ${
               isTransitioning ? 'opacity-50' : 'opacity-100'
             }`}>
               {messages.length === 0 ? (
-                <div className="text-center py-12">
-                  <MessageCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                  <p className="text-gray-600 dark:text-gray-400">
-                    Aucun message pour le moment. Commencez la conversation!
-                  </p>
+                <div className="flex items-center justify-center h-full">
+                  <div className="text-center">
+                    <MessageCircle className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
+                    <p className="text-gray-500 dark:text-gray-400 text-sm">{t('Aucun message. Commencez la conversation!', 'No messages yet. Start the conversation!')}</p>
+                  </div>
                 </div>
               ) : (
-                messages.map((message) => (
-                  <div
-                    key={message.id}
-                  className={`flex ${message.senderId === user?.id ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                      onContextMenu={(e) => handleMessageRightClick(e, message)}
-                      className={`max-w-xs lg:max-w-md px-4 py-2  shadow-sm transition-all duration-200 hover:shadow-md ${
-                      message.senderId === user?.id
-                          ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white ml-auto'
-                          : 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-600'
-                    }`}
-                  >
-                      {/* Reply Context */}
-                    {message.replyTo && (
-                        <div className={`text-xs p-2 mb-2 border-l-2 ${
-                        message.senderId === user?.id 
-                            ? 'bg-blue-400/20 border-blue-200'
-                          : 'bg-gray-100 dark:bg-gray-600 border-gray-300 dark:border-gray-500'
-                      }`}>
-                          <p className="font-medium">{message.replyTo.sender.firstName}</p>
-                          <p className="opacity-75">{message.replyTo.content}</p>
-                      </div>
+                messages.map((message, index) => {
+                  const showDateSeparator = index === 0 || !isSameDay(
+                    new Date(message.timestamp || message.createdAt),
+                    new Date(messages[index - 1].timestamp || messages[index - 1].createdAt)
+                  )
+                  return (
+                    <React.Fragment key={message.id}>
+                      {showDateSeparator && (
+                        <div className="flex justify-center my-4">
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            {format(new Date(message.timestamp || message.createdAt), 'MMM d, yyyy, h:mm a')}
+                          </span>
+                        </div>
+                      )}
+                      <div
+                        className={`flex items-end gap-2 ${message.senderId === user?.id ? 'justify-end' : 'justify-start'}`}
+                      >
+                    {message.senderId !== user?.id && (
+                      <Avatar className="w-7 h-7 flex-shrink-0 mb-1">
+                        <AvatarImage src={getProfileImageUrl(selectedContact.profileImage)} />
+                        <AvatarFallback className="bg-gradient-to-br from-blue-400 to-purple-500 text-white text-xs">
+                          {selectedContact.firstName.charAt(0)}
+                        </AvatarFallback>
+                      </Avatar>
                     )}
-                    
-                      <div className="break-words">
-                        {renderMessageWithLinks(message.content)}
-                      </div>
-                      
-                      <div className={`flex items-center justify-between mt-2 text-xs ${
-                        message.senderId === user?.id ? 'text-blue-100' : 'text-gray-500'
+                    <div
+                      onContextMenu={(e) => handleMessageRightClick(e, message)}
+                      className={`max-w-[65%] px-4 py-2 rounded-[18px] text-[15px] leading-snug ${
+                        message.senderId === user?.id
+                          ? 'bg-[#2ECC71] text-white rounded-br-[4px]'
+                          : 'bg-[#e4e6eb] dark:bg-[#3a3b3c] text-gray-900 dark:text-white rounded-bl-[4px]'
+                      }`}
+                    >
+                      {message.replyTo && (
+                        <div className={`text-xs p-2 mb-1 rounded border-l-2 ${
+                          message.senderId === user?.id
+                            ? 'bg-[#006cd6] border-white/30 text-white/90'
+                            : 'bg-white/60 dark:bg-gray-600 border-gray-400'
+                        }`}>
+                          <p className="font-medium">{message.replyTo.sender.firstName}</p>
+                          <p className="opacity-75 truncate">{message.replyTo.content}</p>
+                        </div>
+                      )}
+                      <div className="break-words">{renderMessageWithLinks(message.content)}</div>
+                      <div className={`flex items-center justify-end gap-1 mt-1 text-[11px] ${
+                        message.senderId === user?.id ? 'text-white/70' : 'text-gray-400'
                       }`}>
                         <span>{formatMessageTime(message.timestamp || message.createdAt)}</span>
-                        <div className="ml-2 flex items-center space-x-1">
-                          {getMessageStatusIcon(message)}
-                              </div>
-                              </div>
-                            </div>
-                        </div>
-                ))
-              )}
+                        {getMessageStatusIcon(message)}
+                      </div>
+                    </div>
+                  </div>
+                </React.Fragment>
+              )})
+            )}
               
               {/* Typing Indicator */}
               {(() => {
@@ -1264,128 +1267,100 @@ export default function StudentMessagesPage() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Modern Message Input */}
-            <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0">
-              <div className="flex items-end space-x-3">
-                {/* File Upload */}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                  className="rounded-full p-2"
-                  onClick={() => fileInputRef.current?.click()}
+            {/* Message Input - Messenger Style */}
+            <div className="px-4 py-3 bg-white dark:bg-[#242526] border-t border-gray-200 dark:border-gray-700 flex-shrink-0">
+              <div className="flex items-end gap-2">
+                <div className="flex items-center gap-1">
+                  <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" onClick={() => fileInputRef.current?.click()}>
+                    <Paperclip className="h-5 w-5 text-[#2ECC71]" />
+                  </button>
+                  <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} accept="image/*,video/*,audio/*,.pdf,.doc,.docx" />
+                  <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                    <Camera className="h-5 w-5 text-[#2ECC71]" />
+                  </button>
+                </div>
+                <div className="flex-1 relative">
+                  <textarea
+                    ref={textareaRef}
+                    placeholder="Aa"
+                    value={newMessage}
+                    onChange={handleInputChange}
+                    onKeyDown={handleKeyPress}
+                    disabled={isSending}
+                    rows={1}
+                    className="w-full pl-4 pr-10 py-2.5 bg-[#f0f2f5] dark:bg-[#3a3b3c] rounded-3xl text-[15px] text-gray-900 dark:text-white placeholder:text-gray-500 focus:outline-none focus:ring-0 focus:border-transparent resize-none overflow-hidden"
+                    style={{ minHeight: '42px', maxHeight: '120px' }}
+                  />
+                  <button
+                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full transition-colors"
                   >
-                  <Paperclip className="h-5 w-5 text-gray-600" />
-                  </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  onChange={handleFileUpload}
-                  accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
-                />
-
-                {/* Message Input Container - Modern Rounded Design */}
-                <div className="flex-1 relative bg-gray-100 dark:bg-gray-700  border border-gray-200 dark:border-gray-600 focus-within:border-blue-500 transition-colors">
-                  <div className="flex items-end">
-                    <Input
-                      placeholder="Tapez votre message..."
-                      value={newMessage}
-                      onChange={handleInputChange}
-                      onKeyPress={handleKeyPress}
-                      disabled={isSending}
-                      className="border-0 bg-transparent  py-3 px-4 pr-12 resize-none focus:ring-0 focus:border-transparent"
-                      style={{ minHeight: '44px' }}
-                    />
-                    
-                {/* Emoji Button */}
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                      className="absolute right-2 bottom-2 rounded-full p-1"
-                  onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                >
-                      <Smile className="h-4 w-4 text-gray-600" />
-                </Button>
-                  </div>
-                  
-                  {/* Emoji Picker */}
+                    <Smile className="h-5 w-5 text-[#2ECC71]" />
+                  </button>
                   {showEmojiPicker && (
                     <div className="absolute bottom-full right-0 mb-2 z-50">
-                      <EmojiPicker
-                        onEmojiSelect={handleEmojiSelect}
-                        onClose={() => setShowEmojiPicker(false)}
-                        isOpen={showEmojiPicker}
-                      />
+                      <EmojiPicker onEmojiSelect={handleEmojiSelect} onClose={() => setShowEmojiPicker(false)} isOpen={showEmojiPicker} />
                     </div>
                   )}
                 </div>
-
-                      {/* Voice Recorder */}
-                      <VoiceRecorder
-                        onSendVoiceMessage={handleSendVoiceMessage}
-                  disabled={isSending}
-                      />
-                      
-                {/* Send Button */}
-                      <Button
-                        onClick={sendMessage}
-                  disabled={!newMessage.trim() || isSending}
-                  className="bg-blue-500 hover:bg-blue-600 text-white rounded-full p-3 min-w-12 h-12 transition-all duration-200 disabled:opacity-50"
-                      >
-                        {isSending ? (
-                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white/20 border-t-white"></div>
-                        ) : (
-                          <Send className="h-4 w-4" />
-                        )}
-                      </Button>
+                {newMessage.trim() ? (
+                  <button
+                    onClick={sendMessage}
+                    disabled={isSending}
+                    className="p-2.5 bg-[#0084ff] hover:bg-[#0073e6] disabled:opacity-50 rounded-full transition-colors flex-shrink-0"
+                  >
+                    {isSending ? (
+                      <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <Send className="h-5 w-5 text-white" />
+                    )}
+                  </button>
+                ) : (
+                  <VoiceRecorder onSendVoiceMessage={handleSendVoiceMessage} disabled={isSending} />
+                )}
               </div>
             </div>
           </>
         ) : (
           /* No conversation selected */
-          <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+          <div className="flex-1 flex items-center justify-center bg-[#f0f2f5] dark:bg-[#1c1e21]">
             <div className="text-center">
-              <MessageCircle className="w-20 h-20 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-xl font-medium text-gray-900 dark:text-white mb-2">
-                Sélectionnez une conversation
+              <div className="w-20 h-20 rounded-full bg-[#e4e6eb] dark:bg-[#3a3b3c] flex items-center justify-center mx-auto mb-4">
+                <MessageCircle className="w-10 h-10 text-gray-500 dark:text-gray-400" />
+              </div>
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-1">
+                {t('Vos messages', 'Your messages')}
               </h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                Choisissez un contact pour commencer à discuter
+              <p className="text-gray-500 dark:text-gray-400 text-sm">
+                {t('Sélectionnez une conversation pour commencer', 'Select a conversation to start')}
               </p>
             </div>
           </div>
         )}
       </div>
 
-      {/* Context Menu */}
+      {/* Context Menu - Messenger Style */}
       {contextMenu.isOpen && (
         <div
-          className="fixed bg-white dark:bg-gray-800 shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-50"
-          style={{
-            left: contextMenu.position.x,
-            top: contextMenu.position.y,
-          }}
+          className="fixed bg-white dark:bg-[#242526] shadow-xl border border-gray-200 dark:border-gray-700 rounded-xl py-1 z-50 min-w-[160px]"
+          style={{ left: contextMenu.position.x, top: contextMenu.position.y }}
           onClick={() => setContextMenu(prev => ({ ...prev, isOpen: false }))}
         >
-              <Button
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start px-3 py-2 text-left"
+          <button
+            className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-[#3a3b3c] transition-colors text-sm"
             onClick={() => handleReply(contextMenu.messageId)}
           >
-            <Reply className="h-4 w-4 mr-2" />
-            Répondre
-              </Button>
+            <Reply className="h-4 w-4" />
+            {t('Répondre', 'Reply')}
+          </button>
           {contextMenu.isOwnMessage && (
-              <Button
-              variant="ghost"
-              size="sm"
-              className="w-full justify-start px-3 py-2 text-left text-red-600 hover:text-red-800"
+            <button
+              className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-red-500 hover:bg-gray-100 dark:hover:bg-[#3a3b3c] transition-colors text-sm"
               onClick={() => handleDelete(contextMenu.messageId)}
             >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Supprimer
-              </Button>
+              <Trash2 className="h-4 w-4" />
+              {t('Supprimer', 'Delete')}
+            </button>
           )}
         </div>
       )}
